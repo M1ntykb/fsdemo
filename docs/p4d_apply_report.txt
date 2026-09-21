@@ -1,0 +1,35 @@
+WRITE frontend/src/utils/permission.ts
+WRITE frontend/src/directives/hasPermi.ts
+WRITE frontend/src/main.ts
+WRITE frontend/src/types.ts
+WRITE frontend/src/views/LoginView.vue
+GATE views/monitor/OnlineView.vue :: onKick(row) -> monitor:online:forceLogout
+WRITE frontend/src/views/monitor/OnlineView.vue
+GATE views/system/UserView.vue :: openAdd -> system:user:add
+GATE views/system/UserView.vue :: openEdit(row) -> system:user:edit
+GATE views/system/UserView.vue :: onReset(row) -> system:user:edit
+GATE views/system/UserView.vue :: onRemove(row) -> system:user:remove
+WRITE frontend/src/views/system/UserView.vue
+GATE views/system/RoleView.vue :: openAdd -> system:role:add
+GATE views/system/RoleView.vue :: openEdit(row) -> system:role:edit
+GATE views/system/RoleView.vue :: onRemove(row) -> system:role:remove
+WRITE frontend/src/views/system/RoleView.vue
+GATE views/system/DeptView.vue :: openAdd(0) -> system:dept:add
+GATE views/system/DeptView.vue :: openEdit(row) -> system:dept:edit
+GATE views/system/DeptView.vue :: openAdd(row.deptId as number) -> system:dept:add
+GATE views/system/DeptView.vue :: onRemove(row) -> system:dept:remove
+WRITE frontend/src/views/system/DeptView.vue
+GATE views/form/TemplateView.vue :: @click="onSave" -> form:template:add
+GATE views/form/TemplateView.vue :: startEdit(row) -> form:template:edit
+GATE views/form/TemplateView.vue :: @click="onEditSave" -> form:template:edit
+GATE views/form/TemplateView.vue :: onRemove(row) -> form:template:remove
+WRITE frontend/src/views/form/TemplateView.vue
+GATE views/WorkbenchView.vue :: replace fullAccess onNewMonth
+WRITE frontend/src/views/WorkbenchView.vue
+GATE views/form/FormFillView.vue :: onNewMonth" -> workbench:sheet:newMonth
+WRITE frontend/src/views/form/FormFillView.vue
+GATE views/ArchiveView.vue :: onImport -> workbench:archive:import
+WRITE frontend/src/views/ArchiveView.vue
+SKIP HANDOFF
+RUN vue-tsc
+vue-tsc exit=2

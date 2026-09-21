@@ -1,0 +1,45 @@
+---
+description: fsdemo 项目硬约束与已拍板口径，避免后续会话猜需求或改错仓库
+alwaysApply: true
+---
+
+# fsdemo
+
+独立填报工程 `F:\Code\fsdemo`。交接先读 `docs/HANDOFF.md`，口径见 `docs/CONTEXT.md`。
+
+## 边界
+
+- 只改本仓库。本机 `F:\Code\RuoYi-Vue-Plus-5.X` 只读对照，不要改。
+- 不要把真实测算/清理表里的合同、客户、金额、单位名写入代码、测试、文档、回复或日志。会话与附件脱敏见 `sensitive-data.mdc`。
+- 用户没要求启动时，不要起 5173/8088，不要 `spring-boot:run` / `npm run dev`。
+- 不要编辑 `C:\Users\Mint、\.cursor\plans\` 下的历史方案文件。
+- 用户没要求不要 commit / push / 改 git config。
+- PowerShell 用 `;`，不用 `&&`。
+
+## 业务（已拍板）
+
+- 内部月度测算台账，不是局数据平台。
+- 表种：`DETAIL`（按月明细）、`SUMMARY`（汇总）、`PROJECT`（项目台账，year/month 固定 0）。
+- 项目子表按《项目信息》卡片：合同信息、结算情况、当年结算及未结算、应收、清理、期初存量清理。明细用 `projectId` 引用后再填月度列；合同情况 10 字段仍从项目台账覆盖到明细。
+- 口诀不改：`8=9+10`，`14=15+16=4-5-6-8-11`，`17=SUM(18:22)`，`25=17/14`，`26=27+28=13+16`。
+- 出纳仅本公司明细/项目；会计及主任系列属机关财务，完整权限。机关不单开测算子表。
+
+## 代码
+
+- TypeScript 对联合类型/枚举的 `switch` 必须有 `never` 默认支。
+- import 放模块顶部。
+- 声称完成前跑 `backend` 的 `mvn test` 和 `frontend` 的 `npx vue-tsc --noEmit`。
+
+## 1.0 基线
+
+- 主色藏青 `#0f4c81`，不要退回橙 `#d35400` 或三套主色。
+- 抄本机 plus-ui-ts 方案 B 的节奏（浅侧栏、双栏登录、搜索卡），不抄门户/TagsView。
+- 鉴权用 Sa-Token（与 RuoYi 同版本），不要再写一套 ConcurrentHashMap token；不要引入 Redis/JWT/多租户，除非任务点名。
+- 密码 BCrypt（V5），不要改已落地的 V1/V4。登录页与表单不要预填或展示默认口令。
+- 收入清理走动态表单内置模板（`CLEANUP_SELF` / `CLEANUP_COOP` / `CLEANUP_TICKET`），不要塞进 `fs_sheet.kind`。
+
+## 设计 Skill（本仓库 `.cursor/skills`）
+
+改前端先读 `fsdemo-ui-craft`。现网基线仍是藏青 `#0f4c81` + Element Plus，**前端未定终稿**：可用 `apple-design`、`landing-page-generator`、`prototype`、Hallmark、`ui-ux-pro-max` 出多套方案。
+
+方案筛选写在 `frontend/src/views/prototypes/` 或 `frontend/prototypes/`，不要直接覆盖登录/工作台等现网页；选定前进现网才改生产文件。不要为此先装 Tailwind / Next / GSAP / Framer Motion / shadcn。不要 `npx ui-ux-pro-max-cli`，不要装 Pro Max 的 `design` / `ui-styling`。落地页脚手架 `--output` 只许原型目录。禁止退回橙 `#d35400`。

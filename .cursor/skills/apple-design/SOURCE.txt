@@ -1,0 +1,5 @@
+﻿source: https://github.com/emilkowalski/skills
+path: skills/apple-design
+commit: 85e8e2363b713506e1d5b6e07a0eb2da66be1bc3
+audited: 2026-09-16
+notes: markdown-only; mentions Motion/Framer Motion as examples — do not npm install them unless a prototype scheme is chosen.

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>前端美化 · 方案比稿入口</title>
+<style>
+  :root {
+    --brand: #0f4c81;
+    --brand-2: #1a6bb5;
+    --bg: #f5f7fa;
+    --card: #ffffff;
+    --line: #e2e8f0;
+    --ink: #1e293b;
+    --ink-2: #64748b;
+    --ink-3: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 48px 28px 72px; }
+  .eyebrow { font-size: 12px; letter-spacing: 0.16em; color: var(--ink-3); text-transform: uppercase; }
+  header h1 { margin-top: 8px; font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
+  header .sub { margin-top: 8px; color: var(--ink-2); font-size: 14px; max-width: 720px; }
+  .chips { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font-size: 12px; color: var(--brand); background: #eaf1f7;
+    border-radius: 999px; padding: 3px 12px;
+  }
+
+  .grid { margin-top: 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    overflow: hidden; display: flex; flex-direction: column;
+    transition: box-shadow 180ms ease, transform 180ms ease;
+  }
+  .card:hover { box-shadow: 0 10px 30px rgba(15, 23, 42, 0.10); transform: translateY(-2px); }
+
+  /* ---- 缩略预览区（纯 CSS 示意各方案气质） ---- */
+  .preview { height: 176px; position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+  .pv { position: absolute; }
+  /* A · Apple 流体 */
+  .preview.apple { background: #f5f5f7; }
+  .preview.apple .blob1 { inset: auto; width: 200px; height: 200px; left: -40px; top: -60px; border-radius: 50%; background: radial-gradient(circle, rgba(26,107,181,0.25), transparent 65%); }
+  .preview.apple .blob2 { inset: auto; width: 220px; height: 220px; right: -50px; bottom: -80px; border-radius: 50%; background: radial-gradient(circle, rgba(15,76,129,0.20), transparent 62%); }
+  .preview.apple .glass {
+    left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 168px; padding: 14px; border-radius: 16px;
+    background: rgba(255,255,255,0.7); backdrop-filter: blur(8px) saturate(180%);
+    border: 1px solid rgba(255,255,255,0.7); box-shadow: 0 14px 32px rgba(15,23,42,0.12);
+  }
+  .preview.apple .bar { height: 12px; border-radius: 6px; background: rgba(118,118,128,0.16); margin-bottom: 8px; }
+  .preview.apple .bar.btn { height: 16px; background: #0f4c81; margin: 12px 0 0; }
+  .preview.apple .dot { width: 22px; height: 22px; border-radius: 7px; background: linear-gradient(135deg,#0f4c81,#1a6bb5); margin-bottom: 10px; }
+  /* B · 线性 SaaS */
+  .preview.saas { background: #fafafa; }
+  .preview.saas .panel {
+    left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 190px; background: #fff; border: 1px solid #e4e4e7; border-radius: 8px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05); padding: 10px;
+  }
+  .preview.saas .row { display: flex; align-items: center; gap: 6px; height: 20px; border-bottom: 1px solid #eeeeef; }
+  .preview.saas .row:last-child { border-bottom: 0; }
+  .preview.saas .sq { width: 8px; height: 8px; border-radius: 2px; background: #e4e4e7; }
+  .preview.saas .ln { height: 7px; border-radius: 3px; background: #f0f0f1; flex: 1; }
+  .preview.saas .tag { width: 26px; height: 9px; border-radius: 999px; border: 1px solid #e4e4e7; }
+  .preview.saas .tag.b { border-color: rgba(15,76,129,0.4); background: #f0f6fc; }
+  /* C · 纸感编辑 */
+  .preview.paper { background: #faf8f4; }
+  .preview.paper .sheet {
+    left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 190px; background: #fff; border: 1px solid #e7e2d6; border-radius: 10px;
+    box-shadow: 0 10px 26px rgba(38,36,31,0.08); padding: 12px;
+  }
+  .preview.paper .wm { font-family: Georgia, "Times New Roman", "Songti SC", "SimSun", serif; font-size: 11px; font-weight: 700; color: #26241f; letter-spacing: 0.06em; }
+  .preview.paper .drule { border-top: 2px solid #26241f; margin: 8px 0 0; position: relative; }
+  .preview.paper .drule::after { content: ""; position: absolute; left: 0; right: 0; top: 3px; border-top: 1px solid #e7e2d6; }
+  .preview.paper .row { display: flex; gap: 6px; align-items: center; height: 19px; border-bottom: 1px solid #ece7da; }
+  .preview.paper .row:last-child { border-bottom: 2px solid #26241f; }
+  .preview.paper .n { font-family: Georgia, serif; font-style: italic; font-size: 9px; color: #a39d8f; width: 14px; }
+  .preview.paper .ln { height: 7px; border-radius: 3px; background: #f1ede2; flex: 1; }
+  .preview.paper .ln.b { background: rgba(15,76,129,0.16); }
+
+  .card-body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .card-body h2 { font-size: 16px; font-weight: 700; }
+  .card-body h2 span { font-size: 12px; font-weight: 500; color: var(--ink-3); margin-left: 8px; }
+  .card-body .desc { font-size: 13px; color: var(--ink-2); }
+  .tokens { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-2); border-top: 1px solid var(--line); padding-top: 10px; }
+  .tokens b { color: var(--ink); font-weight: 600; margin-right: 6px; }
+  .open {
+    margin-top: auto; display: inline-block; text-align: center;
+    padding: 8px 0; border: 1px solid var(--brand); border-radius: 8px;
+    color: var(--brand); font-weight: 600; font-size: 13px; text-decoration: none;
+    transition: background 150ms ease, color 150ms ease;
+  }
+  .open:hover { background: var(--brand); color: #fff; }
+
+  footer { margin-top: 36px; font-size: 12.5px; color: var(--ink-3); line-height: 1.8; }
+  footer code { background: #eaf1f7; color: var(--brand); border-radius: 4px; padding: 1px 6px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">FSDEMO · 前端美化比稿</p>
+    <h1>三套简约现代风格方案</h1>
+    <p class="sub">仅作视觉比稿，不影响现网页面。三套均保留藏青 <b>#0f4c81</b> 主色与现有信息架构；示例数据全部虚构。打开后可在页面底部切换「登录页 / 主框架」两个视图。</p>
+    <div class="chips">
+      <span class="chip">主色 #0f4c81 不变</span>
+      <span class="chip">仅原型目录</span>
+      <span class="chip">数据虚构</span>
+      <span class="chip">零外部依赖</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <div class="preview apple">
+        <div class="pv blob1"></div><div class="pv blob2"></div>
+        <div class="pv glass">
+          <div class="dot"></div>
+          <div class="bar"></div><div class="bar"></div>
+          <div class="bar btn"></div>
+        </div>
+      </div>
+      <div class="card-body">
+        <h2>方案 A · Apple 流体风<span>apple-fluid</span></h2>
+        <p class="desc">参考 apple-design skill：毛玻璃材质、弹簧感缓动、负字距大字标题。气质最轻、最现代，适合想把台账做得「不像传统后台」的方向。</p>
+        <div class="tokens">
+          <div><b>底色</b>#f5f5f7 冷浅灰</div>
+          <div><b>材质</b>半透明毛玻璃 blur(20px)</div>
+          <div><b>圆角</b>20px 卡片 / 12px 控件</div>
+          <div><b>动效</b>spring 曲线 550ms，按下 scale(0.97)</div>
+        </div>
+        <a class="open" href="apple-fluid.html">打开原型</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="preview saas">
+        <div class="pv panel">
+          <div class="row"><span class="sq"></span><span class="ln"></span><span class="tag b"></span></div>
+          <div class="row"><span class="sq"></span><span class="ln"></span><span class="tag"></span></div>
+          <div class="row"><span class="sq"></span><span class="ln"></span><span class="tag"></span></div>
+          <div class="row"><span class="sq"></span><span class="ln"></span><span class="tag b"></span></div>
+        </div>
+      </div>
+      <div class="card-body">
+        <h2>方案 B · 线性 SaaS 简约风<span>minimal-saas</span></h2>
+        <p class="desc">Linear / Vercel 取向：细边框、中性灰、高密度、快捷键友好。最克制耐看，与密集填报表格的相性最好，藏青只作点睛。</p>
+        <div class="tokens">
+          <div><b>底色</b>#fafafa 中性灰</div>
+          <div><b>分隔</b>1px 细边框 #e4e4e7</div>
+          <div><b>圆角</b>6-8px 小圆角</div>
+          <div><b>密度</b>13px 正文 / 32-36px 控件</div>
+        </div>
+        <a class="open" href="minimal-saas.html">打开原型</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="preview paper">
+        <div class="pv sheet">
+          <div class="wm">fsdemo 台账</div>
+          <div class="drule"></div>
+          <div class="row"><span class="n">01</span><span class="ln b"></span></div>
+          <div class="row"><span class="n">02</span><span class="ln"></span></div>
+          <div class="row"><span class="n">03</span><span class="ln"></span></div>
+          <div class="row"><span class="n">04</span><span class="ln b"></span></div>
+        </div>
+      </div>
+      <div class="card-body">
+        <h2>方案 C · 纸感编辑简约风<span>paper-editorial</span></h2>
+        <p class="desc">Notion / 书版杂志取向：暖纸底、目录式侧栏、双线表格、印章式藏青点缀。最有「台账文书」的稳重感，与财务场景语义契合。</p>
+        <div class="tokens">
+          <div><b>底色</b>#faf8f4 暖纸白</div>
+          <div><b>强调</b>藏青印章 / 编号目录</div>
+          <div><b>圆角</b>8-12px 柔和</div>
+          <div><b>动效</b>仅 150ms 淡入，最克制</div>
+        </div>
+        <a class="open" href="paper-editorial.html">打开原型</a>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    说明：比稿入口与三套原型均为纯 HTML 静态文件（<code>frontend/prototypes/</code>），双击即可打开，无需启动服务。
+    选定方向后，将再补一个 <code>/prototypes/*</code> 的 Vue 原型（Element Plus 真实组件）做落地验证；在你明确「采用进现网」之前，生产页面不会改动。
+  </footer>
+</div>
+</body>
+</html>

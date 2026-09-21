@@ -1,0 +1,5 @@
+﻿source: https://github.com/emilkowalski/skills
+path: skills/prototype
+commit: 85e8e2363b713506e1d5b6e07a0eb2da66be1bc3
+audited: 2026-09-16
+notes: disable-model-invocation; isolated picker only. Do not touch production views until user picks a variant.

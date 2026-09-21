@@ -1,0 +1,5 @@
+﻿source: https://github.com/nextlevelbuilder/ui-ux-pro-max-skill
+path: .claude/skills/ui-ux-pro-max
+commit: 15de38fb70bc80ae9276fa7703b48ae861a672e6
+audited: 2026-09-16
+notes: only this skill copied (not banner/brand/design/slides/ui-styling). scripts search local CSV. do not run uipro CLI. phosphor-icons-upstream.json omitted (validator-only).

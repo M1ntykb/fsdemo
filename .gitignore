@@ -1,0 +1,33 @@
+target/
+data/
+.idea/
+*.iml
+.DS_Store
+frontend/node_modules/
+frontend/dist/
+backend/data/
+
+# 真实测算/清理附件不得入库；测试夹具除外
+*.xls
+*.xlsx
+!backend/src/test/resources/**/*.xlsx
+
+# local secrets - never commit
+backend/script/keys/
+**/fsdemo-local.env
+
+
+# H2 / DB backups - never commit
+backend/data-backup-*/
+data-backup-*/
+*.mv.db
+*.trace.db
+
+# logs & local overrides
+*.log
+backend/logs/
+frontend/.env.local
+frontend/.env.*.local
+
+
+.tmp-h2-restore/

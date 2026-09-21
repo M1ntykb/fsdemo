@@ -1,0 +1,4 @@
+# 真实测算/清理附件不要进 Agent 索引；测试夹具除外
+*.xls
+*.xlsx
+!backend/src/test/resources/**

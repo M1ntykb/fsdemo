@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>方案 A · Apple 流体风 — 前端美化比稿</title>
+<style>
+  :root {
+    --brand: #0f4c81;
+    --brand-2: #1a6bb5;
+    --ink: #1d1d1f;
+    --ink-2: #6e6e73;
+    --ink-3: #8e8e93;
+    --bg: #f5f5f7;
+    --glass: rgba(255, 255, 255, 0.72);
+    --fill: rgba(118, 118, 128, 0.12);
+    --hairline: rgba(0, 0, 0, 0.06);
+    --r-lg: 20px;
+    --r-md: 12px;
+    --spring: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; border: 0; cursor: pointer; }
+  a { color: var(--brand); text-decoration: none; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  .reveal { animation: rise 0.55s var(--spring) both; }
+  .d1 { animation-delay: 0.05s; } .d2 { animation-delay: 0.10s; }
+  .d3 { animation-delay: 0.15s; } .d4 { animation-delay: 0.20s; }
+
+  /* ---------- 比稿切换条（原型自带，不属方案） ---------- */
+  .proto-switch {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 4px; z-index: 60;
+    background: rgba(29, 29, 31, 0.82);
+    backdrop-filter: blur(12px);
+    padding: 4px; border-radius: 999px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  }
+  .proto-switch button, .proto-switch a {
+    border: 0; background: transparent; color: rgba(255, 255, 255, 0.75);
+    font-size: 12px; padding: 6px 14px; border-radius: 999px; text-decoration: none;
+    transition: background 150ms ease, color 150ms ease;
+  }
+  .proto-switch button.on { background: #fff; color: #111; font-weight: 600; }
+
+  /* ================= 登录页 ================= */
+  .login {
+    min-height: 100vh; display: grid; place-items: center; padding: 32px;
+    background:
+      radial-gradient(560px 420px at 14% 18%, rgba(26, 107, 181, 0.14), transparent 62%),
+      radial-gradient(620px 460px at 86% 82%, rgba(15, 76, 129, 0.11), transparent 60%),
+      var(--bg);
+  }
+  .login-card {
+    width: min(400px, 100%);
+    background: var(--glass);
+    backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: var(--r-lg);
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.10);
+    padding: 36px;
+  }
+  .logo-mark {
+    width: 52px; height: 52px; border-radius: 14px;
+    background: linear-gradient(135deg, var(--brand) 0%, var(--brand-2) 100%);
+    color: #fff; display: grid; place-items: center;
+    font-size: 22px; font-weight: 700;
+    box-shadow: 0 10px 24px rgba(15, 76, 129, 0.28);
+  }
+  .login-card h1 {
+    margin-top: 20px; font-size: 26px; font-weight: 700;
+    letter-spacing: -0.02em; line-height: 1.15;
+  }
+  .login-card .sub { margin-top: 6px; color: var(--ink-2); font-size: 14px; }
+  .login-form { margin-top: 28px; display: grid; gap: 16px; }
+  .field label { display: block; font-size: 13px; font-weight: 500; color: var(--ink-2); margin-bottom: 6px; }
+  .field input {
+    width: 100%; height: 46px; padding: 0 14px;
+    background: var(--fill); border: 1px solid transparent; border-radius: var(--r-md);
+    font: inherit; color: var(--ink);
+    transition: background 150ms ease, box-shadow 150ms ease;
+  }
+  .field input::placeholder { color: var(--ink-3); }
+  .field input:focus { outline: none; background: #fff; box-shadow: 0 0 0 4px rgba(15, 76, 129, 0.18); }
+  .btn-primary {
+    height: 46px; border-radius: var(--r-md);
+    background: var(--brand); color: #fff; font-weight: 600; font-size: 15px;
+    transition: background 150ms ease, transform 100ms ease-out;
+  }
+  .btn-primary:hover { background: var(--brand-2); }
+  .btn-primary:active { transform: scale(0.97); }
+  .login-note { margin-top: 18px; text-align: center; font-size: 13px; color: var(--ink-3); }
+
+  /* ================= 主框架 ================= */
+  .shell { display: grid; grid-template-columns: 248px 1fr; height: 100vh; }
+  .side {
+    background: rgba(246, 246, 248, 0.72);
+    backdrop-filter: blur(24px) saturate(180%);
+    border-right: 1px solid var(--hairline);
+    padding: 14px 12px; overflow: auto;
+  }
+  .side-brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 14px; }
+  .side-brand .logo-mark { width: 30px; height: 30px; border-radius: 9px; font-size: 14px; box-shadow: none; }
+  .side-brand b { font-size: 14px; letter-spacing: -0.01em; }
+  .side-brand span { font-size: 11px; color: var(--ink-3); display: block; line-height: 1.2; }
+  .nav-label {
+    font-size: 11px; font-weight: 600; color: var(--ink-3);
+    padding: 14px 10px 4px; letter-spacing: 0.02em;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    width: 100%; padding: 7px 10px; border-radius: 10px;
+    color: var(--ink); font-size: 14px; text-align: left;
+    transition: background 150ms ease;
+  }
+  .nav-item svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  .nav-item:hover { background: rgba(0, 0, 0, 0.04); }
+  .nav-item.on { background: rgba(15, 76, 129, 0.10); color: var(--brand); font-weight: 600; }
+
+  .main { overflow: auto; }
+  .topbar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 28px;
+    background: rgba(245, 245, 247, 0.68);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+  .topbar .crumb { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+  .topbar .dept { font-size: 13px; color: var(--ink-2); }
+  .user-chip {
+    margin-left: auto; display: flex; align-items: center; gap: 9px;
+    padding: 5px 12px 5px 5px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.66); border: 1px solid var(--hairline);
+    font-size: 13px; color: var(--ink);
+  }
+  .avatar {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--brand), var(--brand-2));
+    color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 600;
+  }
+
+  .content { max-width: 1060px; margin: 0 auto; padding: 30px 28px 96px; display: grid; gap: 18px; }
+  .greet h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+  .greet p { margin-top: 4px; color: var(--ink-2); font-size: 14px; }
+
+  .glass-card {
+    background: var(--glass);
+    backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: var(--r-lg);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+  }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .stat { padding: 20px 22px; }
+  .stat .label { font-size: 13px; color: var(--ink-2); }
+  .stat .value { margin-top: 6px; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+  .stat .foot { margin-top: 6px; font-size: 12px; color: var(--ink-3); }
+  .stat .foot b { color: var(--brand); font-weight: 600; }
+
+  .search { padding: 16px 18px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+  .search .field label { margin-bottom: 5px; }
+  .search .field input, .search .field select {
+    height: 40px; padding: 0 12px; min-width: 168px;
+    background: var(--fill); border: 1px solid transparent; border-radius: 10px; font: inherit;
+  }
+  .search .btn-primary { height: 40px; padding: 0 22px; font-size: 14px; }
+
+  .table-card { overflow: hidden; }
+  .table-head { display: flex; align-items: baseline; gap: 10px; padding: 16px 20px 10px; }
+  .table-head h2 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+  .table-head span { font-size: 12px; color: var(--ink-3); }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left; font-size: 12px; font-weight: 500; color: var(--ink-2);
+    padding: 8px 20px; border-bottom: 1px solid var(--hairline);
+  }
+  td { padding: 12px 20px; font-size: 14px; border-bottom: 1px solid var(--hairline); }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr { transition: background 120ms ease; }
+  tbody tr:hover { background: rgba(0, 0, 0, 0.025); }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; }
+  .pill.brand { background: rgba(15, 76, 129, 0.10); color: var(--brand); }
+  .pill.green { background: rgba(16, 185, 129, 0.12); color: #0b8a5f; }
+  .pill.amber { background: rgba(245, 158, 11, 0.13); color: #92600a; }
+  .page-foot { text-align: center; font-size: 12px; color: var(--ink-3); padding-top: 4px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal { animation: fade 0.2s ease-out both; }
+    .btn-primary:active { transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="proto-switch">
+  <a href="index.html">‹ 比稿</a>
+  <button data-view="login" class="on">登录页</button>
+  <button data-view="shell">主框架</button>
+</div>
+
+<!-- ========== 登录页 ========== -->
+<section id="view-login" class="login">
+  <div class="login-card reveal">
+    <div class="logo-mark">测</div>
+    <h1>未结算收入填报</h1>
+    <p class="sub">内部月度测算台账 · 示例环境</p>
+    <div class="login-form">
+      <div class="field">
+        <label>账号</label>
+        <input type="text" placeholder="请输入账号" />
+      </div>
+      <div class="field">
+        <label>密码</label>
+        <input type="password" placeholder="请输入密码" />
+      </div>
+      <button class="btn-primary">登 录</button>
+    </div>
+    <p class="login-note">内测环境 · 账号由管理员分配</p>
+  </div>
+</section>
+
+<!-- ========== 主框架 ========== -->
+<section id="view-shell" class="shell" hidden>
+  <aside class="side">
+    <div class="side-brand">
+      <div class="logo-mark">测</div>
+      <div><b>fsdemo 台账</b><span>月度测算 · 内测</span></div>
+    </div>
+    <div class="nav-label">填报</div>
+    <button class="nav-item on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>填报工作台</button>
+    <button class="nav-item"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg>收入清理</button>
+    <button class="nav-item"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>清理工单</button>
+    <button class="nav-item"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg>动态表单</button>
+    <button class="nav-item"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9"/><path d="M10 13h4"/></svg>历史归档</button>
+    <div class="nav-label">系统管理</div>
+    <button class="nav-item"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="1.5"/><path d="M8.5 8h2M13.5 8h2M8.5 12h2M13.5 12h2M10 20.5v-4h4v4"/></svg>部门管理</button>
+    <button class="nav-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.2 3.9-5 7-5s5.8 1.8 7 5"/></svg>用户管理</button>
+    <button class="nav-item"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg>角色管理</button>
+    <button class="nav-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M7 12h3l1.5-3 2 6 1.5-3h2"/></svg>在线用户</button>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <span class="crumb">填报工作台</span>
+      <span class="dept">示例填报单位甲</span>
+      <span class="user-chip"><span class="avatar">会</span>示例会计</span>
+    </div>
+
+    <div class="content">
+      <div class="greet reveal">
+        <h1>下午好，示例会计</h1>
+        <p>2026 年 9 月账期 · 示例填报单位甲 · 数据全部虚构</p>
+      </div>
+
+      <div class="stats">
+        <div class="glass-card stat reveal d1">
+          <div class="label">本月明细行数</div>
+          <div class="value num">12</div>
+          <div class="foot">较上月 <b>+2</b></div>
+        </div>
+        <div class="glass-card stat reveal d2">
+          <div class="label">待核对项目</div>
+          <div class="value num">3</div>
+          <div class="foot">核对列不为零</div>
+        </div>
+        <div class="glass-card stat reveal d3">
+          <div class="label">示例未结算余额</div>
+          <div class="value num">20 <span style="font-size:14px;font-weight:500;color:var(--ink-2)">万元</span></div>
+          <div class="foot">虚构口径，仅演示</div>
+        </div>
+      </div>
+
+      <div class="glass-card search reveal d4">
+        <div class="field">
+          <label>账期</label>
+          <input type="text" value="2026-09" readonly />
+        </div>
+        <div class="field">
+          <label>填报单位</label>
+          <select><option>示例填报单位甲</option><option>示例填报单位乙</option></select>
+        </div>
+        <button class="btn-primary">查询</button>
+      </div>
+
+      <div class="glass-card table-card reveal d4">
+        <div class="table-head"><h2>本月未结算收入明细</h2><span>共 4 行（虚构样例）</span></div>
+        <table>
+          <thead><tr><th style="width:56px">序号</th><th>对方单位</th><th>项目名称</th><th style="width:120px">合同额（万元）</th><th style="width:110px">状态</th></tr></thead>
+          <tbody>
+            <tr><td class="num">1</td><td>示例委托单位甲</td><td>示例工程一</td><td class="num">10</td><td><span class="pill brand">填报中</span></td></tr>
+            <tr><td class="num">2</td><td>示例委托单位乙</td><td>示例工程二</td><td class="num">20</td><td><span class="pill green">已核对</span></td></tr>
+            <tr><td class="num">3</td><td>示例委托单位丙</td><td>示例工程三</td><td class="num">10</td><td><span class="pill amber">待提交</span></td></tr>
+            <tr><td class="num">4</td><td>示例委托单位丁</td><td>示例工程四</td><td class="num">20</td><td><span class="pill brand">填报中</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="page-foot">方案 A · Apple 流体风原型 — 毛玻璃 / 弹簧感动效 / 负字距大字标题</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  (function () {
+    var btns = document.querySelectorAll(".proto-switch button[data-view]");
+    btns.forEach(function (b) {
+      b.addEventListener("click", function () {
+        btns.forEach(function (x) { x.classList.toggle("on", x === b); });
+        document.getElementById("view-login").hidden = b.dataset.view !== "login";
+        document.getElementById("view-shell").hidden = b.dataset.view !== "shell";
+      });
+    });
+  })();
+</script>
+</body>
+</html>

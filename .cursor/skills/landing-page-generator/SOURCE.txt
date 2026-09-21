@@ -1,0 +1,5 @@
+﻿source: https://github.com/alirezarezvani/claude-skills
+path: product-team/skills/landing-page-generator
+commit: 19392f7a08264ed00486a251f5b2098321771f94
+audited: 2026-09-16
+notes: SKILL.md + references + stdlib scaffolder. Writes only to --output. No network. Brand voice analyzer is a sibling skill — not installed. Do not add Next.js/Tailwind to production frontend.

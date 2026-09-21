@@ -1,0 +1,6 @@
+ALTER TABLE fs_trail ADD COLUMN display_name VARCHAR(50);
+ALTER TABLE fs_trail ADD COLUMN org_id BIGINT;
+ALTER TABLE fs_trail ADD COLUMN period_year INT;
+ALTER TABLE fs_trail ADD COLUMN period_month INT;
+ALTER TABLE fs_trail ADD COLUMN target VARCHAR(200);
+ALTER TABLE fs_trail ADD COLUMN result VARCHAR(20) DEFAULT 'SUCCESS';
