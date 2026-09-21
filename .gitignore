@@ -34,3 +34,9 @@ frontend/.env.*.local
 
 # local secrets (never commit)
 .local/
+
+# one-off local apply scripts
+frontend/_*.py
+frontend/_*.b64
+frontend/_*.zlib
+
