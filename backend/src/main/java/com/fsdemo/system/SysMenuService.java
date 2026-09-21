@@ -21,12 +21,7 @@ public class SysMenuService {
 
     public List<RouterVo> buildRoutersForCurrentUser() {
         LoginUser user = authService.requireUser();
-        List<SysMenu> all;
-        if (user.isFullAccess() || (user.getPermissions() != null && user.getPermissions().contains("*"))) {
-            all = menuMapper.selectAllMenus();
-        } else {
-            all = menuMapper.selectMenusByUserId(user.getUserId());
-        }
+        List<SysMenu> all = menuMapper.selectMenusByUserId(user.getUserId());
         List<RouterVo> routers = new ArrayList<>();
         for (SysMenu menu : childrenOf(all, 0L)) {
             RouterVo router = toRouter(menu, all, true);

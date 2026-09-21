@@ -55,7 +55,7 @@
                   <el-button v-hasPermi="['system:user:edit']" link type="primary" :icon="Edit" @click="openEdit(row)" />
                 </el-tooltip>
                 <el-tooltip content="重置密码">
-                  <el-button v-hasPermi="['system:user:edit']" link type="primary" :icon="RefreshRight" @click="onReset(row)" />
+                  <el-button v-hasPermi="['system:user:resetPwd']" link type="primary" :icon="RefreshRight" @click="onReset(row)" />
                 </el-tooltip>
                 <el-tooltip content="删除">
                   <el-button v-hasPermi="['system:user:remove']" link type="danger" :icon="Delete" :disabled="row.userId === 1" @click="onRemove(row)" />

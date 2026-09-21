@@ -21,8 +21,8 @@ export function readSessionUser(): LoginUserLike | null {
 
 export function normalizePermissions(user: LoginUserLike | null | undefined): string[] {
   if (!user) return []
+  // Source of truth: login/getInfo permissions[]. Do NOT map fullAccess -> * (data-scope only).
   if (Array.isArray(user.permissions)) return user.permissions
-  if (user.fullAccess) return [SUPER_PERMISSION]
   return []
 }
 
@@ -31,7 +31,7 @@ export function withNormalizedPermissions<T extends LoginUserLike>(user: T): T {
   if (Array.isArray(user.permissions)) return user
   return {
     ...user,
-    permissions: user.fullAccess ? [SUPER_PERMISSION] : [],
+    permissions: [],
   }
 }
 

@@ -7,7 +7,7 @@
       </div>
             <el-menu :default-active="active" :collapse="collapsed" :collapse-transition="false" router>
         <template v-for="item in visibleMenus" :key="item.path + (item.name || '')">
-          <el-sub-menu v-if="item.children && filterVisible(item.children).length" :index="topIndex(item)">
+          <el-sub-menu v-if="hasSubMenu(item)" :index="topIndex(item)">
             <template #title>
               <el-icon><component :is="iconOf(item.meta?.icon)" /></el-icon>
               <span>{{ item.meta?.title || item.name }}</span>

@@ -13,16 +13,10 @@ public class StpInterfaceImpl implements StpInterface {
     @Override
     public List<String> getPermissionList(Object loginId, String loginType) {
         LoginUser user = LoginHelper.getLoginUser();
-        if (user == null) {
+        if (user == null || user.getPermissions() == null) {
             return new ArrayList<>();
         }
-        if (user.getPermissions() != null && !user.getPermissions().isEmpty()) {
-            return new ArrayList<>(user.getPermissions());
-        }
-        if (user.isFullAccess()) {
-            return List.of("*");
-        }
-        return new ArrayList<>();
+        return new ArrayList<>(user.getPermissions());
     }
 
     @Override

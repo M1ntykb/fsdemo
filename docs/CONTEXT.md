@@ -354,3 +354,12 @@ fsdemo/
 - Top-level C wrapped as `Layout` + child `path=""` + page component.
 - Flyway V10: path/component/titles aligned; CASHIER menus = workbench/archive/cleanup/tickets/forms (no templates/system/monitor).
 - Frontend: static `/login`(+404); `addRoute` after getRouters; sidebar from tree; buttons still `v-hasPermi`.
+
+## 细权限码（去星号）（2026-09-21）
+
+- 登录 / getInfo 的 permissions 按 sys_role_menu 到 sys_menu.perms 下发具体 C+F 码，不再对 fullAccess 返回 *。
+- fullAccess / orgId 数据范围不变。
+- CASHIER：仅业务菜单 1-5 的 list 码。
+- 补 trail:list / trail:export；GET /api/trails/export 挂 SaCheckPermission trail:export。
+- 不做 system:dict（一期无字典页）。
+- Flyway：V11__fine_grained_perms.sql。

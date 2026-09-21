@@ -35,6 +35,7 @@ public class FormController {
     private final FormService formService;
     private final AuthService authService;
 
+    @SaCheckPermission("form:template:add")
     @PostMapping(value = "/templates/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResult<Map<String, Object>> preview(@RequestParam("file") MultipartFile file) {
         LoginUser user = authService.requireUser();

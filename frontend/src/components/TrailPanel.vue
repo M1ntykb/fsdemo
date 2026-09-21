@@ -37,7 +37,7 @@
         value-format="YYYY-MM-DDTHH:mm:ss"
       />
       <el-button type="primary" native-type="submit" :loading="loading">查询</el-button>
-      <el-button v-if="user.fullAccess" @click="onExport">导出清单</el-button>
+      <el-button v-hasPermi="['trail:export']" @click="onExport">导出清单</el-button>
     </form>
     <el-table v-loading="loading" :data="rows" stripe height="100%" empty-text="暂无流痕">
       <el-table-column prop="createdAt" label="时间" width="180">

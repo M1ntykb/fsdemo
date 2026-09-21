@@ -31,3 +31,6 @@ frontend/.env.*.local
 
 
 .tmp-h2-restore/
+
+# local secrets (never commit)
+.local/

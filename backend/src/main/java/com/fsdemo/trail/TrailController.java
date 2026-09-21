@@ -1,5 +1,6 @@
 package com.fsdemo.trail;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.fsdemo.auth.AuthService;
 import com.fsdemo.auth.LoginUser;
 import com.fsdemo.common.ApiResult;
@@ -42,6 +43,7 @@ public class TrailController {
         return ApiResult.ok(trailService.query(user, roleCode, username, action, year, month, orgId, from, to));
     }
 
+    @SaCheckPermission("trail:export")
     @GetMapping("/export")
     public ResponseEntity<byte[]> export(
             @RequestParam(required = false) String roleCode,
