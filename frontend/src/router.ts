@@ -1,45 +1,43 @@
 import { createRouter, createWebHistory } from "vue-router";
 import LoginView from "./views/LoginView.vue";
-import MainLayout from "./views/MainLayout.vue";
-import WorkbenchView from "./views/WorkbenchView.vue";
-import ArchiveView from "./views/ArchiveView.vue";
-import DeptView from "./views/system/DeptView.vue";
-import UserView from "./views/system/UserView.vue";
-import RoleView from "./views/system/RoleView.vue";
-import OnlineView from "./views/monitor/OnlineView.vue";
-import FormFillView from "./views/form/FormFillView.vue";
-import TemplateView from "./views/form/TemplateView.vue";
-import CleanupFillView from "./views/form/CleanupFillView.vue";
-import CleanupTicketView from "./views/form/CleanupTicketView.vue";
 import AppleFluidProto from "./views/prototypes/apple-fluid/AppleFluidProto.vue";
-import type { LoginUser } from "./types";
+import { firstLeafPath, menusLoaded, readCachedMenus, resetDynamicRoutes, setupDynamicRoutes } from "./router/permission";
+import type { RouterVo } from "./menuApi";
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: "/login", component: LoginView },
-    {
-      path: "/",
-      component: MainLayout,
-      children: [
-        { path: "", component: WorkbenchView, meta: { title: "填报工作台" } },
-        { path: "archive", component: ArchiveView, meta: { title: "历史归档" } },
-        { path: "cleanup", component: CleanupFillView, meta: { title: "收入清理" } },
-        { path: "cleanup/tickets", component: CleanupTicketView, meta: { title: "清理工单" } },
-        { path: "forms", component: FormFillView, meta: { title: "动态表单" } },
-        { path: "forms/templates", component: TemplateView, meta: { title: "表单模板", admin: true } },
-        { path: "system/dept", component: DeptView, meta: { title: "部门管理", admin: true } },
-        { path: "system/user", component: UserView, meta: { title: "用户管理", admin: true } },
-        { path: "system/role", component: RoleView, meta: { title: "角色管理", admin: true } },
-        { path: "monitor/online", component: OnlineView, meta: { title: "在线用户", admin: true } },
-      ],
-    },
-    // 美化方案原型：顶层路由、不进侧栏、选定前不影响现网
-    { path: "/prototypes/apple-fluid", component: AppleFluidProto, meta: { title: "原型 · Apple 流体风" } },
+    { path: "/login", name: "Login", component: LoginView },
+    // 视觉探索原型：独立路由，不进侧栏
+    { path: "/prototypes/apple-fluid", component: AppleFluidProto, meta: { title: "原型 · Apple 流体" } },
   ],
 });
 
-router.beforeEach((to) => {
+
+function collectPaths(menus: RouterVo[], parent = ""): Set<string> {
+  const set = new Set<string>();
+  for (const m of menus) {
+    if (m.hidden) continue;
+    const self = m.path?.startsWith("/") ? m.path : `${parent}/${m.path || ""}`.replace(/\/+/g, "/");
+    const norm = self.startsWith("/") ? self : `/${self}`;
+    set.add(norm);
+    set.add(norm.replace(/\/$/, "") || "/");
+    for (const c of m.children || []) {
+      if (c.hidden) continue;
+      if (!c.path) {
+        set.add(norm);
+        continue;
+      }
+      const child = `${norm.replace(/\/$/, "")}/${c.path}`.replace(/\/+/g, "/");
+      set.add(child);
+    }
+  }
+  set.add("/");
+  set.add("/workbench");
+  return set;
+}
+
+router.beforeEach(async (to) => {
   if (to.path.startsWith("/prototypes/")) {
     return true;
   }
@@ -47,12 +45,38 @@ router.beforeEach((to) => {
   if (to.path !== "/login" && !token) {
     return "/login";
   }
-  if (to.meta.admin) {
-    const raw = sessionStorage.getItem("user");
-    const user = raw ? (JSON.parse(raw) as LoginUser) : null;
-    if (!user?.fullAccess) {
+  if (to.path === "/login") {
+    if (token) {
+      if (!menusLoaded()) {
+        try {
+          await setupDynamicRoutes(router);
+        } catch {
+          sessionStorage.clear();
+          resetDynamicRoutes(router);
+          return true;
+        }
+      }
       return "/";
+    }
+    return true;
+  }
+  if (token && !menusLoaded()) {
+    try {
+      await setupDynamicRoutes(router);
+      return { ...to, replace: true };
+    } catch (e) {
+      sessionStorage.clear();
+      resetDynamicRoutes(router);
+      return "/login";
+    }
+  }
+  if (token && menusLoaded() && to.path !== "/login" && !to.path.startsWith("/prototypes/")) {
+    const allowed = collectPaths(readCachedMenus());
+    if (!allowed.has(to.path) && !allowed.has(to.path.replace(/\/$/, ""))) {
+      const fallback = firstLeafPath(readCachedMenus()) || "/workbench";
+      if (to.path !== fallback) return fallback;
     }
   }
   return true;
 });
+

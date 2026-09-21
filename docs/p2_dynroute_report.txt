@@ -1,0 +1,8 @@
+WRITE menuApi.ts
+WRITE views/ParentView.vue
+WRITE router/componentMap.ts
+WRITE router/permission.ts
+WRITE router.ts
+UPDATED MainLayout.vue
+SKIP HANDOFF
+vue-tsc exit=2

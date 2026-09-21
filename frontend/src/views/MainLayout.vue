@@ -5,59 +5,27 @@
         <span class="logo-mark" aria-hidden="true">517</span>
         <span class="logo-text">五一七大队填报</span>
       </div>
-      <el-menu :default-active="active" :collapse="collapsed" :collapse-transition="false" router>
-        <el-menu-item index="/">
-          <el-icon><Document /></el-icon>
-          <span>填报工作台</span>
-        </el-menu-item>
-        <el-menu-item index="/archive">
-          <el-icon><FolderOpened /></el-icon>
-          <span>历史归档</span>
-        </el-menu-item>
-        <el-menu-item index="/cleanup">
-          <el-icon><Collection /></el-icon>
-          <span>收入清理</span>
-        </el-menu-item>
-        <el-menu-item index="/cleanup/tickets">
-          <el-icon><Memo /></el-icon>
-          <span>清理工单</span>
-        </el-menu-item>
-        <el-menu-item index="/forms">
-          <el-icon><Tickets /></el-icon>
-          <span>动态表单</span>
-        </el-menu-item>
-        <el-menu-item v-if="user?.fullAccess" index="/forms/templates">
-          <el-icon><Upload /></el-icon>
-          <span>表单模板</span>
-        </el-menu-item>
-        <el-sub-menu v-if="user?.fullAccess" index="system">
-          <template #title>
-            <el-icon><OfficeBuilding /></el-icon>
-            <span>系统管理</span>
-          </template>
-          <el-menu-item index="/system/dept">
-            <el-icon><OfficeBuilding /></el-icon>
-            <span>部门管理</span>
+            <el-menu :default-active="active" :collapse="collapsed" :collapse-transition="false" router>
+        <template v-for="item in visibleMenus" :key="item.path + (item.name || '')">
+          <el-sub-menu v-if="item.children && filterVisible(item.children).length" :index="topIndex(item)">
+            <template #title>
+              <el-icon><component :is="iconOf(item.meta?.icon)" /></el-icon>
+              <span>{{ item.meta?.title || item.name }}</span>
+            </template>
+            <el-menu-item
+              v-for="child in subMenuChildren(item)"
+              :key="child.path + (child.name || '')"
+              :index="childIndex(item, child)"
+            >
+              <el-icon><component :is="iconOf(child.meta?.icon)" /></el-icon>
+              <span>{{ child.meta?.title || child.name }}</span>
+            </el-menu-item>
+          </el-sub-menu>
+          <el-menu-item v-else :index="leafIndex(item)">
+            <el-icon><component :is="iconOf(item.meta?.icon)" /></el-icon>
+            <span>{{ item.meta?.title || item.name }}</span>
           </el-menu-item>
-          <el-menu-item index="/system/user">
-            <el-icon><User /></el-icon>
-            <span>用户管理</span>
-          </el-menu-item>
-          <el-menu-item index="/system/role">
-            <el-icon><UserFilled /></el-icon>
-            <span>角色管理</span>
-          </el-menu-item>
-        </el-sub-menu>
-        <el-sub-menu v-if="user?.fullAccess" index="monitor">
-          <template #title>
-            <el-icon><Monitor /></el-icon>
-            <span>系统监控</span>
-          </template>
-          <el-menu-item index="/monitor/online">
-            <el-icon><Monitor /></el-icon>
-            <span>在线用户</span>
-          </el-menu-item>
-        </el-sub-menu>
+        </template>
       </el-menu>
     </aside>
     <section class="app-main">
@@ -120,6 +88,9 @@ import type { FormInstance, FormRules } from "element-plus";
 import { ElMessage } from "element-plus";
 import { Collection, Document, Expand, Fold, FolderOpened, Memo, Monitor, OfficeBuilding, Tickets, Upload, User, UserFilled } from "@element-plus/icons-vue";
 import { changePassword } from "../api";
+import type { RouterVo } from "../menuApi";
+import { menuIndex, readCachedMenus } from "../router/permission";
+import { resetDynamicRoutes } from "../router/permission";
 import { roleLabel, type LoginUser } from "../types";
 
 const router = useRouter();
@@ -162,6 +133,68 @@ const pwdRules: FormRules = {
   ],
 };
 
+
+function filterVisible(list?: RouterVo[]): RouterVo[] {
+  return (list || []).filter((c) => !c.hidden);
+}
+
+function hasSubMenu(item: RouterVo): boolean {
+  const kids = subMenuChildren(item);
+  return kids.length > 0;
+}
+
+function subMenuChildren(item: RouterVo): RouterVo[] {
+  const kids = filterVisible(item.children);
+  // Layout + single index child (path "") => show as leaf, not nested
+  if (kids.length === 1 && !kids[0].path) return [];
+  return kids;
+}
+
+
+
+const menus = ref<RouterVo[]>(readCachedMenus());
+const visibleMenus = computed(() => menus.value.filter((m) => !m.hidden));
+
+const iconMap: Record<string, object> = {
+  dashboard: Document,
+  documentation: FolderOpened,
+  form: Collection,
+  list: Memo,
+  table: Tickets,
+  build: Upload,
+  system: OfficeBuilding,
+  tree: OfficeBuilding,
+  user: User,
+  peoples: UserFilled,
+  monitor: Monitor,
+  online: Monitor,
+};
+
+function iconOf(name?: string) {
+  if (!name || name === "#") return Document;
+  return iconMap[name] || Document;
+}
+
+function topIndex(item: RouterVo): string {
+  return item.path?.startsWith("/") ? item.path : `/${item.path || ""}`;
+}
+
+function leafIndex(item: RouterVo): string {
+  const kids = filterVisible(item.children);
+  if (item.component === "Layout" && kids.length === 1 && !kids[0].path) {
+    return topIndex(item);
+  }
+  if (item.component === "Layout" && kids.length) {
+    return childIndex(item, kids[0]);
+  }
+  return topIndex(item);
+}
+
+function childIndex(parent: RouterVo, child: RouterVo): string {
+  return menuIndex(topIndex(parent), child);
+}
+
+
 const active = computed(() => route.path);
 const title = computed(() => String(route.meta.title ?? "填报工作台"));
 
@@ -191,6 +224,7 @@ async function onChangePwd(): Promise<void> {
     await changePassword(pwd.oldPassword, pwd.newPassword);
     ElMessage.success("密码已修改，请重新登录");
     sessionStorage.clear();
+    resetDynamicRoutes(router);
     await router.push("/login");
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : "修改失败");
@@ -201,6 +235,7 @@ async function onChangePwd(): Promise<void> {
 
 function logout(): void {
   sessionStorage.clear();
+  resetDynamicRoutes(router);
   void router.push("/login");
 }
 </script>
