@@ -69,16 +69,23 @@ public class YearApprovalHandler implements ApprovalBusinessHandler {
             if(!seen.add(key)) throw new ConflictException("同一单位同一考核年下，同一项目的同一业务年度只能有一行");
         }
         for(FsPerfAnnex stored:annexes.selectList(new LambdaQueryWrapper<FsPerfAnnex>().eq(FsPerfAnnex::getPeriodYear,year))) {
+            if(retiredAnnex(stored.getSheetCode())) continue;
             PerfAnnexSheet sheet=PerfAnnexSheet.parse(stored.getSheetCode());
             String key=switch(sheet) {
-                case RESEARCH -> "c09"; case ASSET -> "c12"; case WAGE_ENT,WAGE_INST -> "c26";
-                case SOCIAL_ENT,SOCIAL_INST -> "c31"; case SELFFUND,OFFBOOK,AR,PREPAY,PROFIT_FEE -> null;
+                case COST_FEE -> "c05";
+                case RESEARCH -> "c09"; case ASSET -> "c12";
+                case SELFFUND,OFFBOOK,AR,PREPAY,PROFIT_FEE -> null;
             };
             if(key==null) continue;
             Map<String,Object> original=readAnnex(stored.getDataJson()); Map<String,Object> copy=new LinkedHashMap<>(original); PerfAnnexMath.apply(sheet,copy);
             var left=PerfJsonRows.money(original.get(key)); var right=PerfJsonRows.money(copy.get(key));
             if((left==null)!=(right==null) || (left!=null && left.compareTo(right)!=0)) throw new IllegalArgumentException("附表公式未算完，请先保存附表后再锁定");
         }
+    }
+    /** 企业编、事业编的工资和统筹已从考核附表拿掉。旧行留在库里，锁定时不再核对。 */
+    private static boolean retiredAnnex(String code) {
+        return "WAGE_ENT".equals(code) || "WAGE_INST".equals(code)
+                || "SOCIAL_ENT".equals(code) || "SOCIAL_INST".equals(code);
     }
     private Map<String,Object> readAnnex(String value) {
         try { return json.readValue(value,new TypeReference<>(){}); }

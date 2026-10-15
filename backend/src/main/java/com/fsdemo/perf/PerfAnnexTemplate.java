@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 新建附表的声明式公式。库里已有的 10 张内置附表仍只走 {@link PerfAnnexMath}。
+ * 新建附表的声明式公式。库里已有的内置附表仍只走 {@link PerfAnnexMath}。
  */
 public final class PerfAnnexTemplate {
 

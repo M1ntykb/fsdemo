@@ -29,6 +29,7 @@
         <el-button v-hasPermi="['perf:line:edit']" type="primary" :disabled="orgId == null || !yearOpen" @click="onSave">保存</el-button>
       </div>
       <span class="catalog-hint">本表合计 {{ show(total) }}</span>
+      <span v-if="sheet === 'COST_FEE'" class="catalog-hint">调减选「调减」，金额填正数。不要把合计行再录进来。</span>
     </div>
     <SheetGrid
       :rows="rows"

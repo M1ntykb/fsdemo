@@ -1,17 +1,14 @@
 package com.fsdemo.perf;
 
 public enum PerfAnnexSheet {
+    COST_FEE("成本费用调整明细"),
     PROFIT_FEE("利润费用调整明细"),
     RESEARCH("科研费用分配"),
     SELFFUND("自筹还原"),
     ASSET("固定资产还原"),
     OFFBOOK("账外应付"),
     AR("应收账款明细"),
-    PREPAY("预付账款明细"),
-    WAGE_ENT("企业编工资"),
-    SOCIAL_ENT("企业统筹"),
-    WAGE_INST("事业编工资"),
-    SOCIAL_INST("事业统筹");
+    PREPAY("预付账款明细");
 
     private final String label;
 

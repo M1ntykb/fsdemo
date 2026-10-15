@@ -12,10 +12,9 @@ public final class PerfAnnexMath {
 
     public static void apply(PerfAnnexSheet sheet, Map<String, Object> row) {
         switch (sheet) {
+            case COST_FEE -> put(row, "c05", signed(num(row.get("c04")), row.get("c03")));
             case RESEARCH -> put(row, "c09", sub(num(row.get("c06")), num(row.get("c08"))));
             case ASSET -> put(row, "c12", sub(num(row.get("c10")), num(row.get("c11"))));
-            case WAGE_ENT, WAGE_INST -> put(row, "c26", sumRange(row, 4, 25));
-            case SOCIAL_ENT, SOCIAL_INST -> put(row, "c31", add(num(row.get("c29")), num(row.get("c30"))));
             case PROFIT_FEE -> {
                 put(row, "c09", sumKeys(row, "c06", "c07", "c08"));
                 put(row, "c13", sumKeys(row, "c10", "c11", "c12"));
@@ -31,6 +30,7 @@ public final class PerfAnnexMath {
 
     public static String totalKey(PerfAnnexSheet sheet) {
         return switch (sheet) {
+            case COST_FEE -> "c05";
             case PROFIT_FEE -> "c04";
             case RESEARCH -> "c09";
             case SELFFUND -> "c04";
@@ -38,9 +38,18 @@ public final class PerfAnnexMath {
             case OFFBOOK -> "c04";
             case AR -> "c14";
             case PREPAY -> "c15";
-            case WAGE_ENT, WAGE_INST -> "c26";
-            case SOCIAL_ENT, SOCIAL_INST -> "c31";
         };
+    }
+
+    /** 调减仍录正数，计入净额取相反数。方向空着时按调增。 */
+    private static BigDecimal signed(BigDecimal amount, Object direction) {
+        if (amount == null) {
+            return null;
+        }
+        if (direction != null && "调减".equals(String.valueOf(direction).trim())) {
+            return money(amount.negate());
+        }
+        return money(amount);
     }
 
     private static BigDecimal sumKeys(Map<String, Object> row, String... keys) {
@@ -56,31 +65,11 @@ public final class PerfAnnexMath {
         return any ? money(sum) : null;
     }
 
-    private static BigDecimal sumRange(Map<String, Object> row, int from, int to) {
-        BigDecimal sum = BigDecimal.ZERO;
-        boolean any = false;
-        for (int i = from; i <= to; i++) {
-            BigDecimal value = num(row.get(String.format("c%02d", i)));
-            if (value != null) {
-                sum = sum.add(value);
-                any = true;
-            }
-        }
-        return any ? money(sum) : null;
-    }
-
     private static BigDecimal sub(BigDecimal left, BigDecimal right) {
         if (left == null && right == null) {
             return null;
         }
         return money(nz(left).subtract(nz(right)));
-    }
-
-    private static BigDecimal add(BigDecimal left, BigDecimal right) {
-        if (left == null && right == null) {
-            return null;
-        }
-        return money(nz(left).add(nz(right)));
     }
 
     private static void put(Map<String, Object> row, String key, BigDecimal value) {

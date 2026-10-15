@@ -8,37 +8,8 @@ function num(key: string, label: string, group: string, width = 110, formula = f
   return { key, label, group, width, editable: !formula, formula, input: "number" };
 }
 
-const wagePay: GridColumn[] = [
-  text("c01", "所属公司", "人员", 140),
-  text("c02", "序号", "人员", 70),
-  text("c03", "姓名", "人员", 100),
-  num("c04", "岗位工资", "基本工资"),
-  num("c05", "薪级工资", "基本工资"),
-  num("c06", "物价补贴", "津补贴"),
-  num("c07", "奖励性补贴", "津补贴"),
-  num("c08", "回民补贴", "津补贴"),
-  num("c09", "物业补贴", "津补贴"),
-  num("c10", "采暖补贴", "津补贴"),
-  num("c11", "通讯补贴", "津补贴"),
-  num("c12", "防暑降温费", "津补贴"),
-  num("c13", "取暖费", "津补贴"),
-  num("c14", "野外津贴（国内）", "野外津贴"),
-  num("c15", "野外津贴（国外）", "野外津贴"),
-  num("c16", "野外绩效", "绩效工资"),
-  num("c17", "职务绩效", "绩效工资"),
-  num("c18", "预发基础绩效", "绩效工资"),
-  num("c19", "国外工龄工资", "绩效工资"),
-  num("c20", "项目经理绩效", "绩效工资"),
-  num("c21", "延期休假补贴", "绩效工资"),
-  num("c22", "注册津贴", "绩效工资"),
-  num("c23", "其他", "绩效工资"),
-  num("c24", "伙食补贴（国外及援外）", "绩效工资", 150),
-  num("c25", "公杂费（国外及援外）", "绩效工资", 150),
-  num("c26", "合计", "合计", 110, true),
-  text("c27", "备注", "合计", 140),
-];
-
 export const ANNEX_SHEETS = [
+  { code: "COST_FEE", label: "成本费用调整明细" },
   { code: "PROFIT_FEE", label: "利润费用调整明细" },
   { code: "RESEARCH", label: "科研费用分配" },
   { code: "SELFFUND", label: "自筹还原" },
@@ -46,16 +17,29 @@ export const ANNEX_SHEETS = [
   { code: "OFFBOOK", label: "账外应付" },
   { code: "AR", label: "应收账款明细" },
   { code: "PREPAY", label: "预付账款明细" },
-  { code: "WAGE_ENT", label: "企业编工资" },
-  { code: "SOCIAL_ENT", label: "企业统筹" },
-  { code: "WAGE_INST", label: "事业编工资" },
-  { code: "SOCIAL_INST", label: "事业统筹" },
 ] as const;
 
 export type AnnexSheetCode = (typeof ANNEX_SHEETS)[number]["code"];
 
 export function annexColumns(code: AnnexSheetCode): GridColumn[] {
   switch (code) {
+    case "COST_FEE":
+      return [
+        text("c01", "序号", "成本费用", 70),
+        text("c02", "项目", "成本费用", 280),
+        {
+          key: "c03",
+          label: "方向",
+          group: "成本费用",
+          width: 90,
+          editable: true,
+          input: "select",
+          options: ["调增", "调减"],
+        },
+        num("c04", "金额", "成本费用"),
+        num("c05", "计入净额", "成本费用", 110, true),
+        text("c06", "备注（说明）", "成本费用", 220),
+      ];
     case "PROFIT_FEE":
       return [
         text("c01", "序号", "因素", 70),
@@ -169,77 +153,6 @@ export function annexColumns(code: AnnexSheetCode): GridColumn[] {
         num("c14", "贷方", "本年累计"),
         num("c15", "借方", "期末余额"),
         num("c16", "贷方", "期末余额"),
-      ];
-    case "WAGE_ENT":
-    case "WAGE_INST":
-      return wagePay;
-    case "SOCIAL_ENT":
-      return [
-        text("c01", "序号", "人员", 70),
-        text("c02", "所属组织", "人员", 140),
-        text("c03", "姓名", "人员", 100),
-        num("c04", "上报基数", "养老"),
-        num("c05", "养老旧基数", "养老"),
-        num("c06", "养老基数", "养老"),
-        num("c07", "单位部分16%", "养老"),
-        num("c08", "个人部分8%", "养老"),
-        num("c09", "1-6月单位补差", "养老"),
-        num("c10", "1-6月个人补差", "养老"),
-        num("c11", "工伤旧基数", "工伤"),
-        num("c12", "工伤基数", "工伤"),
-        num("c13", "单位部分0.75%", "工伤"),
-        num("c14", "1-6月单位补差", "工伤"),
-        num("c15", "失业单位旧基数", "失业"),
-        num("c16", "失业个人旧基数", "失业"),
-        num("c17", "失业单位基数", "失业"),
-        num("c18", "失业个人基数", "失业"),
-        num("c19", "单位部分0.7%", "失业"),
-        num("c20", "个人部分0.3%", "失业"),
-        num("c21", "1-6月单位补差", "失业"),
-        num("c22", "1-6月个人补差", "失业"),
-        num("c23", "医保基数", "医保"),
-        num("c24", "单位部分6.5%", "医保"),
-        num("c25", "个人部分2%", "医保"),
-        num("c26", "生育1%", "医保"),
-        num("c28", "缴存基数", "公积金"),
-        num("c29", "单位月缴12%", "公积金"),
-        num("c30", "个人月缴10%", "公积金"),
-        num("c31", "月缴合计", "公积金", 110, true),
-        num("c33", "单位缴纳合计", "合计"),
-      ];
-    case "SOCIAL_INST":
-      return [
-        text("c01", "序号", "人员", 70),
-        text("c02", "所属机构", "人员", 140),
-        text("c03", "姓名", "人员", 100),
-        num("c04", "保险上报基数", "养老"),
-        num("c06", "养老基数", "养老"),
-        num("c07", "养老单位16%", "养老"),
-        num("c08", "养老个人8%", "养老"),
-        num("c09", "年金单位8%", "养老"),
-        num("c10", "年金个人4%", "养老"),
-        num("c11", "工伤旧基数", "工伤"),
-        num("c12", "工伤基数", "工伤"),
-        num("c13", "单位0.75%", "工伤"),
-        num("c14", "1-6月补差", "工伤"),
-        num("c15", "失业单位旧基数", "失业"),
-        num("c16", "失业个人旧基数", "失业"),
-        num("c17", "失业单位基数", "失业"),
-        num("c18", "失业个人基数", "失业"),
-        num("c19", "单位部分0.7%", "失业"),
-        num("c20", "个人部分0.3%", "失业"),
-        num("c21", "1-6月单位补差", "失业"),
-        num("c22", "1-6月个人补差", "失业"),
-        num("c23", "医保基数", "医保"),
-        num("c24", "单位6.5%", "医保"),
-        num("c25", "个人2%", "医保"),
-        num("c26", "生育0.4%", "医保"),
-        num("c28", "公积金基数", "公积金"),
-        num("c29", "单位12%", "公积金"),
-        num("c30", "个人10%", "公积金"),
-        num("c31", "月缴总额", "公积金", 110, true),
-        text("c32", "备注", "公积金", 140),
-        num("c33", "单位缴纳合计", "合计"),
       ];
     default: {
       const _never: never = code;

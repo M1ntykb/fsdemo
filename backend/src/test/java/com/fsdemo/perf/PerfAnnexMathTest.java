@@ -13,6 +13,7 @@ class PerfAnnexMathTest {
 
     @Test
     void builtinSheetsKeepTheirTotalKeysAndFormulaColumns() {
+        assertEquals("c05", PerfAnnexMath.totalKey(PerfAnnexSheet.COST_FEE));
         assertEquals("c04", PerfAnnexMath.totalKey(PerfAnnexSheet.PROFIT_FEE));
         assertEquals("c09", PerfAnnexMath.totalKey(PerfAnnexSheet.RESEARCH));
         assertEquals("c04", PerfAnnexMath.totalKey(PerfAnnexSheet.SELFFUND));
@@ -20,10 +21,16 @@ class PerfAnnexMathTest {
         assertEquals("c04", PerfAnnexMath.totalKey(PerfAnnexSheet.OFFBOOK));
         assertEquals("c14", PerfAnnexMath.totalKey(PerfAnnexSheet.AR));
         assertEquals("c15", PerfAnnexMath.totalKey(PerfAnnexSheet.PREPAY));
-        assertEquals("c26", PerfAnnexMath.totalKey(PerfAnnexSheet.WAGE_ENT));
-        assertEquals("c26", PerfAnnexMath.totalKey(PerfAnnexSheet.WAGE_INST));
-        assertEquals("c31", PerfAnnexMath.totalKey(PerfAnnexSheet.SOCIAL_ENT));
-        assertEquals("c31", PerfAnnexMath.totalKey(PerfAnnexSheet.SOCIAL_INST));
+
+        Map<String, Object> costInc = row("c03", "调增", "c04", 10);
+        PerfAnnexMath.apply(PerfAnnexSheet.COST_FEE, costInc);
+        assertMoney(costInc, "c05", "10.0000");
+        Map<String, Object> costDec = row("c03", "调减", "c04", 4);
+        PerfAnnexMath.apply(PerfAnnexSheet.COST_FEE, costDec);
+        assertMoney(costDec, "c05", "-4.0000");
+        Map<String, Object> costBlank = row("c04", 6);
+        PerfAnnexMath.apply(PerfAnnexSheet.COST_FEE, costBlank);
+        assertMoney(costBlank, "c05", "6.0000");
 
         Map<String, Object> profitFee = row("c04", 6, "c06", 1, "c08", 2, "c10", 4);
         PerfAnnexMath.apply(PerfAnnexSheet.PROFIT_FEE, profitFee);
@@ -38,20 +45,6 @@ class PerfAnnexMathTest {
         Map<String, Object> asset = row("c10", 10, "c11", 3);
         PerfAnnexMath.apply(PerfAnnexSheet.ASSET, asset);
         assertMoney(asset, "c12", "7.0000");
-
-        Map<String, Object> wage = row("c04", 1, "c25", 2);
-        PerfAnnexMath.apply(PerfAnnexSheet.WAGE_ENT, wage);
-        assertMoney(wage, "c26", "3.0000");
-        Map<String, Object> wageInst = row("c04", 1, "c25", 2);
-        PerfAnnexMath.apply(PerfAnnexSheet.WAGE_INST, wageInst);
-        assertMoney(wageInst, "c26", "3.0000");
-
-        Map<String, Object> social = row("c29", 4, "c30", 1);
-        PerfAnnexMath.apply(PerfAnnexSheet.SOCIAL_ENT, social);
-        assertMoney(social, "c31", "5.0000");
-        Map<String, Object> socialInst = row("c29", 4, "c30", 1);
-        PerfAnnexMath.apply(PerfAnnexSheet.SOCIAL_INST, socialInst);
-        assertMoney(socialInst, "c31", "5.0000");
 
         Map<String, Object> untouched = row("c04", 6);
         PerfAnnexMath.apply(PerfAnnexSheet.SELFFUND, untouched);
