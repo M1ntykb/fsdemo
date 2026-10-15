@@ -23,6 +23,12 @@ npx vue-tsc --noEmit
 
 未要求不要 `spring-boot:run` / `npm run dev`。
 
+## Cloud Agent 环境
+
+Cloud Agent 开机后会拉起本机 MySQL（库 `finance`）、Redis、后端 `8088` 和前端 `5173`。连接参数在 `/etc/fsdemo/dev.env`，不要打印、不要提交。`/usr/local/bin/mvn` 会读入该文件，直接跑上面的 `mvn test` / `mvn spring-boot:run` 即可。服务已在听端口时不要再起一套。
+
+`mvn test` 使用 H2。`db/migration/V8__overseas_non_fillable_leaves.sql` 里的 `UPDATE ... JOIN` 是 MySQL 写法，H2 会语法失败。这是迁移脚本方言问题，不影响已经启动的 MySQL 应用。
+
 ## 约定
 
 - 测算口诀与合同字段以源码和 CONTEXT 为准，不要改口诀
