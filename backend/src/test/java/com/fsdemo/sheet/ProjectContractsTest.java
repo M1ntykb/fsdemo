@@ -21,6 +21,7 @@ class ProjectContractsTest {
         project.put("contractAmt", 120);
         project.put("settleCurrent", 99);
         project.put("contractNo", "YF-DEMO-001");
+        project.put("projectNo", "2026-001");
         Map<String, Object> detail = new HashMap<>();
         detail.put("settleCurrent", 10);
         ProjectContracts.overlay(detail, project);
@@ -28,6 +29,7 @@ class ProjectContractsTest {
         assertEquals("示例委托单位甲", detail.get("partyA"));
         assertEquals(120, detail.get("contractAmt"));
         assertEquals(10, detail.get("settleCurrent"));
+        assertEquals("2026-001", detail.get("projectNo"));
         assertFalse(detail.containsKey("contractNo"));
         assertFalse(detail.containsKey("settleCurrent") && "99".equals(String.valueOf(detail.get("settleCurrent"))));
     }
@@ -38,5 +40,10 @@ class ProjectContractsTest {
         assertEquals(2, rows.size());
         assertTrue(String.valueOf(rows.getFirst().get("partyA")).contains("示例"));
         assertTrue(String.valueOf(rows.getFirst().get("projectName")).contains("虚构"));
+        assertTrue(ProjectContracts.isSampleRow(rows.getFirst()));
+        Map<String, Object> real = new HashMap<>();
+        real.put("projectName", "自建项目");
+        real.put("partyA", "自建委托单位");
+        assertFalse(ProjectContracts.isSampleRow(real));
     }
 }

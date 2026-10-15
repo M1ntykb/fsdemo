@@ -1,5 +1,8 @@
 export type RoleCode =
   | "CASHIER"
+  | "COMPREHENSIVE"
+  | "OPS_SPECIALIST"
+  | "DEPT_MANAGER"
   | "ACCOUNTANT"
   | "DIRECTOR_ASSISTANT"
   | "DEPUTY_DIRECTOR"
@@ -74,6 +77,7 @@ export interface SheetRow {
   planWork?: string;
   planCollect?: number | string | null;
   projectId?: string;
+  projectNo?: string;
   contractNo?: string;
   orgNature?: string;
   projectNature?: string;
@@ -103,6 +107,7 @@ export interface SheetRow {
 
 export interface ProjectOption {
   id: string;
+  projectNo?: string;
   partyA?: string;
   projectName?: string;
   signDate?: string;
@@ -115,6 +120,26 @@ export interface ProjectOption {
   settleStatus?: string;
 }
 
+export interface SheetChange {
+  rowId: string;
+  rowLabel: string;
+  field: string;
+  fieldLabel: string;
+  before?: string;
+  after?: string;
+}
+
+export interface PeriodStatus {
+  status: "DRAFT" | "SUBMITTED" | "LOCKED";
+  returned: boolean;
+  editable: boolean;
+  applies: boolean;
+  hint: string;
+  node?: string | null;
+  returnComment?: string | null;
+  changes?: SheetChange[];
+}
+
 export interface SheetView {
   rows: SheetRow[];
   extraColumns?: ExtraColumn[];
@@ -122,6 +147,7 @@ export interface SheetView {
   updatedBy?: string;
   updatedAt?: string;
   kind?: string;
+  periodStatus?: PeriodStatus;
 }
 
 export interface ExtraColumn {
@@ -149,6 +175,12 @@ export function roleLabel(role: RoleCode): string {
   switch (role) {
     case "CASHIER":
       return "出纳";
+    case "COMPREHENSIVE":
+      return "综合员";
+    case "OPS_SPECIALIST":
+      return "项目运营中心专员";
+    case "DEPT_MANAGER":
+      return "部门经理";
     case "ACCOUNTANT":
       return "会计";
     case "DIRECTOR_ASSISTANT":

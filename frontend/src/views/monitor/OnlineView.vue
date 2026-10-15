@@ -15,7 +15,7 @@
       </el-form>
     </form>
     <div class="sys-table-card">
-      <el-table v-loading="loading" :data="rows" empty-text="当前没有在线用户">
+      <el-table v-loading="loading" :data="rows" height="100%" empty-text="当前没有在线用户">
         <el-table-column prop="displayName" label="用户名称" width="140" />
         <el-table-column prop="username" label="账号" width="140" />
         <el-table-column prop="deptName" label="部门" min-width="160" />

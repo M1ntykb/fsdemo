@@ -14,7 +14,7 @@
         @node-click="onDept"
       />
     </aside>
-    <div>
+    <div class="sys-main">
       <form class="search-panel" @submit.prevent="onSearch">
         <el-form :inline="true">
           <el-form-item label="账号">
@@ -33,7 +33,7 @@
         <el-button v-hasPermi="['system:user:add']" type="primary" @click="openAdd">新增</el-button>
       </div>
       <div class="sys-table-card">
-        <el-table v-loading="loading" :data="pagedRows" empty-text="暂无用户">
+        <el-table v-loading="loading" :data="pagedRows" height="100%" empty-text="暂无用户">
           <el-table-column prop="userName" label="账号" width="140" />
           <el-table-column prop="nickName" label="姓名" width="140" />
           <el-table-column prop="deptName" label="部门" min-width="160" />
@@ -52,13 +52,13 @@
             <template #default="{ row }">
               <div class="table-row-actions">
                 <el-tooltip content="修改">
-                  <el-button v-hasPermi="['system:user:edit']" link type="primary" :icon="Edit" @click="openEdit(row)" />
+                  <el-button v-hasPermi="['system:user:edit']" link type="primary" :icon="Edit" aria-label="修改" @click="openEdit(row)" />
                 </el-tooltip>
                 <el-tooltip content="重置密码">
-                  <el-button v-hasPermi="['system:user:resetPwd']" link type="primary" :icon="RefreshRight" @click="onReset(row)" />
+                  <el-button v-hasPermi="['system:user:resetPwd']" link type="primary" :icon="RefreshRight" aria-label="重置密码" @click="onReset(row)" />
                 </el-tooltip>
                 <el-tooltip content="删除">
-                  <el-button v-hasPermi="['system:user:remove']" link type="danger" :icon="Delete" :disabled="row.userId === 1" @click="onRemove(row)" />
+                  <el-button v-hasPermi="['system:user:remove']" link type="danger" :icon="Delete" aria-label="删除" :disabled="row.userId === 1" @click="onRemove(row)" />
                 </el-tooltip>
               </div>
             </template>

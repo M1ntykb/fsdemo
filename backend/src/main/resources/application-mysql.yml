@@ -1,3 +1,6 @@
+fsdemo:
+  production: true
+
 spring:
   datasource:
     url: jdbc:mysql://127.0.0.1:3306/finance?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&connectionCollation=utf8mb4_unicode_ci

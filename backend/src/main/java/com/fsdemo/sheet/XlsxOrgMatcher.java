@@ -17,7 +17,29 @@ public final class XlsxOrgMatcher {
         if (byResolved != null) {
             return byResolved;
         }
-        return exact(sheetName, orgs);
+        SysDept bySheet = exact(sheetName, orgs);
+        if (bySheet != null) {
+            return bySheet;
+        }
+        return longestContained(resolvedName, orgs);
+    }
+
+    private static SysDept longestContained(String name, List<SysDept> orgs) {
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        String trimmed = name.trim();
+        SysDept best = null;
+        int bestLen = 1;
+        for (SysDept org : orgs) {
+            String dept = org.getDeptName() == null ? "" : org.getDeptName().trim();
+            if (dept.length() <= bestLen || !trimmed.contains(dept)) {
+                continue;
+            }
+            best = org;
+            bestLen = dept.length();
+        }
+        return best;
     }
 
     private static SysDept exact(String name, List<SysDept> orgs) {

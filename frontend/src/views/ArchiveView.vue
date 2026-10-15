@@ -1,9 +1,6 @@
 <template>
   <section class="sys-page">
     <form class="search-panel" @submit.prevent="onPreview">
-      <p class="page-lead">
-        明细列与工作台相同。选择历史账期后，上传系统模板或既有测算表（可含多个单位工作表）；按工作表名称匹配子公司，写入该月明细。历史文件没有的合同三列导入后为空，可在工作台补录。机关财务归档后会按明细重算该月汇总。不会改当前项目台账。
-      </p>
       <el-form :inline="true">
         <el-form-item label="账期">
           <el-date-picker
@@ -27,7 +24,7 @@
 
     <div class="sys-table-card">
       <h3 class="card-title">工作表匹配</h3>
-      <el-table v-loading="previewing" :data="preview?.sheets ?? []" empty-text="选择文件后预览匹配结果">
+      <el-table v-loading="previewing" :data="preview?.sheets ?? []" height="100%" empty-text="选择文件后预览匹配结果">
         <el-table-column prop="sheetName" label="工作表" min-width="140" />
         <el-table-column prop="resolvedName" label="解析单位" min-width="160" />
         <el-table-column prop="orgName" label="系统单位" min-width="160" />
@@ -46,7 +43,7 @@
 
     <div class="sys-table-card">
       <h3 class="card-title">已归档账期</h3>
-      <el-table v-loading="loadingList" :data="periods" empty-text="尚无已归档账期">
+      <el-table v-loading="loadingList" :data="periods" height="100%" empty-text="尚无已归档账期">
         <el-table-column label="账期" width="140">
           <template #default="{ row }">{{ row.year }}年{{ String(row.month).padStart(2, "0") }}月</template>
         </el-table-column>

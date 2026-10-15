@@ -167,10 +167,10 @@ public class SysUserService {
         if (userMapper.selectCount(q) > 0) {
             throw new IllegalArgumentException("账号已存在");
         }
-        if ("CASHIER".equals(role.getRoleKey())) {
+        if (RoleCode.valueOf(role.getRoleKey()).isOrgScoped()) {
             SysDept dept = deptMapper.selectById(incoming.getDeptId());
             if (dept.getFillable() == null || dept.getFillable() != 1) {
-                throw new IllegalArgumentException("出纳必须挂到可填报的叶子部门");
+                throw new IllegalArgumentException("本单位角色必须挂到可填报的叶子部门");
             }
         }
     }

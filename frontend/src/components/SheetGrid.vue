@@ -1,5 +1,11 @@
 <template>
-  <div class="grid-wrap">
+  <div class="grid-shell">
+    <div class="formula-bar" aria-live="polite">
+      <span class="name-box">{{ nameBox }}</span>
+      <span class="fx">fx</span>
+      <span class="formula-text">{{ formulaText }}</span>
+    </div>
+    <div class="grid-wrap">
     <table class="sheet" :style="freezeRootStyle">
       <thead>
         <tr class="letters">
@@ -31,7 +37,7 @@
             v-for="(col, ci) in columns"
             :key="col.key"
             :style="{ minWidth: col.width + 'px' }"
-            :class="[{ extra: col.group === 'extra' }, freezeColClass(ci)]"
+            :class="[cellClass(col, ci), { 'is-active-col': col.key === activeKey }]"
           >
             {{ col.label }}
           </th>
@@ -45,7 +51,13 @@
           @click="emit('update:selectedIndex', ri)"
         >
           <td class="idx">{{ ri + 1 }}</td>
-          <td v-for="(col, ci) in columns" :key="col.key" :class="[{ formula: col.formula, extra: col.group === 'extra' }, freezeColClass(ci)]">
+          <td
+            v-for="(col, ci) in columns"
+            :key="col.key"
+            :class="[cellClass(col, ci), { 'is-active': col.key === activeKey && ri === selectedIndex, changed: isChanged(row, col.key) }]"
+            :title="col.refText"
+            @click.stop="pickCell(ri, col.key)"
+          >
             <select
               v-if="col.key === 'projectId' && canEdit(row, col)"
               :value="str(row.projectId)"
@@ -66,13 +78,15 @@
             </select>
             <input
               v-else-if="canEdit(row, col)"
-              :type="col.input === 'number' ? 'number' : col.input === 'date' ? 'date' : 'text'"
-              :value="str(row[col.key])"
+              :type="col.input === 'date' ? 'date' : 'text'"
+              :inputmode="col.input === 'number' ? 'decimal' : undefined"
+              :class="{ 'date-empty': col.input === 'date' && str(row[col.key]) === '' }"
+              :value="col.input === 'number' ? numberText(row[col.key], col) : str(row[col.key])"
               :aria-label="col.label"
               :list="col.options && col.options.length ? 'opts-' + col.key : undefined"
-              @change="onInput(ri, col.key, ($event.target as HTMLInputElement).value, col.input)"
+              @change="onInput(ri, col.key, ($event.target as HTMLInputElement).value, col)"
             />
-            <span v-else>{{ col.key === "projectId" ? displayProject(row) : display(row[col.key]) }}</span>
+            <span v-else>{{ col.key === "projectId" ? displayProject(row) : display(row[col.key], col) }}</span>
           </td>
         </tr>
       </tbody>
@@ -80,16 +94,18 @@
     <datalist v-for="col in columnsWithOptions" :id="'opts-' + col.key" :key="'dl-' + col.key">
       <option v-for="opt in col.options" :key="opt" :value="opt" />
     </datalist>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { ElMessage } from "element-plus";
-import type { ExtraColumn, ProjectOption, SheetRow } from "../types";
+import type { ExtraColumn, ProjectOption, SheetChange, SheetRow } from "../types";
 import {
   CONTRACT_KEY_SET,
   DETAIL_COLUMNS,
+  SUMMARY_COLUMNS,
   PROJECT_COLUMNS,
   PROJECT_PICKER_COLUMN,
   colLetter,
@@ -108,11 +124,15 @@ const props = withDefaults(
     schema?: "detail" | "project" | "summary";
     projects?: ProjectOption[];
     columnsOverride?: GridColumn[];
+    periodYear?: number;
+    changes?: SheetChange[];
   }>(),
   {
     schema: "detail",
     projects: () => [],
     columnsOverride: () => [],
+    periodYear: 0,
+    changes: () => [],
   },
 );
 
@@ -132,7 +152,7 @@ const columns = computed<GridColumn[]>(() => {
     return [...PROJECT_COLUMNS, ...extra];
   }
   if (props.schema === "summary") {
-    return [...DETAIL_COLUMNS, ...extra];
+    return [...SUMMARY_COLUMNS, ...extra];
   }
   return [DETAIL_COLUMNS[0], PROJECT_PICKER_COLUMN, ...DETAIL_COLUMNS.slice(1), ...extra];
 });
@@ -143,10 +163,53 @@ const freezeRootStyle = computed(() => {
   return { "--freeze-col-1-w": `${w}px` };
 });
 
+const activeKey = ref("");
+
+const activeColumn = computed(() => columns.value.find((col) => col.key === activeKey.value) ?? null);
+
+const nameBox = computed(() => {
+  const index = columns.value.findIndex((col) => col.key === activeKey.value);
+  if (index < 0) {
+    return "";
+  }
+  return `${colLetter(index)}${props.selectedIndex + 1}`;
+});
+
+const formulaText = computed(() => {
+  const col = activeColumn.value;
+  if (!col) {
+    return "点单元格可看引用。黄底是今年考核要用的数";
+  }
+  return col.refText || col.label;
+});
+
 function freezeColClass(ci: number): string {
   if (ci === 0) return "freeze-col-1";
   if (ci === 1) return "freeze-col-2";
   return "";
+}
+
+function cellClass(col: GridColumn, ci: number): Record<string, boolean> {
+  const cls: Record<string, boolean> = {
+    formula: !!col.formula,
+    extra: col.group === "extra",
+    assess: col.assess === true,
+  };
+  const freeze = freezeColClass(ci);
+  if (freeze) {
+    cls[freeze] = true;
+  }
+  return cls;
+}
+
+function isChanged(row: SheetRow, key: string): boolean {
+  const id = String(row.id ?? "");
+  return props.changes.some((item) => item.rowId === id && item.field === key);
+}
+
+function pickCell(rowIndex: number, key: string): void {
+  activeKey.value = key;
+  emit("update:selectedIndex", rowIndex);
 }
 
 const columnsWithOptions = computed(() => columns.value.filter((col) => col.options && col.options.length > 0));
@@ -158,13 +221,20 @@ const groups = computed(() => {
     if (last && last.name === col.group) {
       last.span += 1;
     } else {
-      result.push({ name: col.group, label: GROUP_LABEL[col.group] ?? col.group, span: 1 });
+      const label = col.group === "yearPaid" && props.periodYear > 0
+        ? `${props.periodYear}年已结算`
+        : (GROUP_LABEL[col.group] ?? col.group);
+      result.push({ name: col.group, label, span: 1 });
     }
   }
   return result;
 });
 
 function rowClass(row: SheetRow): string {
+  const band = String(row.band ?? "");
+  if (band === "group") return "is-group";
+  if (band === "detail") return "is-detail";
+  if (band === "section") return "is-section";
   const kind = String(row.kind ?? "DATA");
   if (kind === "TOTAL" || kind === "SUBTOTAL") {
     return "is-total";
@@ -179,8 +249,12 @@ function canEdit(row: SheetRow, col: GridColumn): boolean {
   if (props.readonly || col.formula || !col.editable) {
     return false;
   }
-  const kind = String(row.kind ?? "DATA");
-  if (kind === "TOTAL" || kind === "SUBTOTAL") {
+  const band = String(row.band ?? "");
+  if (band === "section") {
+    return false;
+  }
+  const kind = String(row.rowKind ?? row.kind ?? "DATA");
+  if (kind === "TOTAL" || kind === "SUBTOTAL" || kind === "FEE" || kind === "SECTION") {
     return false;
   }
   if (props.columnsOverride.length === 0 && props.schema === "detail" && CONTRACT_KEY_SET.has(col.key) && row.projectId) {
@@ -197,12 +271,11 @@ function selectOptions(col: GridColumn): string[] {
 }
 
 function projectLabel(opt: ProjectOption): string {
+  const no = opt.projectNo?.trim() ?? "";
   const name = opt.projectName?.trim() ?? "";
   const party = opt.partyA?.trim() ?? "";
-  if (name && party) {
-    return `${name}（${party}）`;
-  }
-  return name || party || opt.id;
+  const title = name && party ? `${name}（${party}）` : name || party || opt.id;
+  return no ? `${no} ${title}` : title;
 }
 
 function displayProject(row: SheetRow): string {
@@ -221,21 +294,78 @@ function str(v: unknown): string {
   return String(v);
 }
 
-function display(v: unknown): string {
+function scaleOf(col?: GridColumn): number {
+  if (col?.digits != null && col.digits >= 0) {
+    return col.digits;
+  }
+  return 2;
+}
+
+function finiteNumber(v: unknown): number | null {
   if (v === null || v === undefined || v === "") {
+    return null;
+  }
+  const n = typeof v === "number" ? v : Number(String(v).replace(/,/g, "").replace(/%/g, ""));
+  return Number.isFinite(n) ? n : null;
+}
+
+function moneyText(v: unknown, digits = 2): string {
+  const n = finiteNumber(v);
+  if (n == null) {
+    return v === null || v === undefined || v === "" ? "" : String(v);
+  }
+  return n.toFixed(digits);
+}
+
+function percentText(v: unknown, digits: number): string {
+  const n = finiteNumber(v);
+  if (n == null) {
     return "";
   }
-  if (typeof v === "number") {
-    return Number.isInteger(v) ? String(v) : v.toFixed(2);
+  return `${(n * 100).toFixed(digits)}%`;
+}
+
+function numberText(v: unknown, col?: GridColumn): string {
+  if (col?.percent) {
+    return percentText(v, scaleOf(col));
+  }
+  return moneyText(v, scaleOf(col));
+}
+
+function parsePercent(raw: string, digits: number): number | null {
+  const text = raw.replace(/,/g, "").replace(/%/g, "").trim();
+  if (!text) {
+    return null;
+  }
+  const shown = Number(text);
+  if (!Number.isFinite(shown)) {
+    return null;
+  }
+  return Number((shown / 100).toFixed(Math.min(digits + 2, 6)));
+}
+
+function display(v: unknown, col?: GridColumn): string {
+  if (col?.input === "number") {
+    return numberText(v, col);
+  }
+  if (v === null || v === undefined || v === "") {
+    return "";
   }
   return String(v);
 }
 
-function onInput(index: number, key: string, raw: string, input: GridColumn["input"]): void {
+function onInput(index: number, key: string, raw: string, col: GridColumn): void {
   const next = props.rows.map((row, i) => (i === index ? { ...row } : row));
   const row = next[index];
-  if (input === "number") {
-    row[key] = raw === "" ? null : Number(raw);
+  if (col.input === "number") {
+    if (raw.trim() === "") {
+      row[key] = null;
+    } else if (col.percent) {
+      row[key] = parsePercent(raw, scaleOf(col));
+    } else {
+      const parsed = finiteNumber(raw);
+      row[key] = parsed == null ? null : Number(parsed.toFixed(scaleOf(col)));
+    }
   } else {
     row[key] = raw;
   }
@@ -243,7 +373,7 @@ function onInput(index: number, key: string, raw: string, input: GridColumn["inp
 }
 
 function onSelect(index: number, key: string, raw: string): void {
-  onInput(index, key, raw, "text");
+  onInput(index, key, raw, { key, label: "", width: 0, editable: true, input: "text", group: "" });
 }
 
 function onProjectPick(index: number, projectId: string): void {

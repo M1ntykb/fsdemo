@@ -25,6 +25,7 @@ sa-token:
   is-concurrent: true
   is-share: false
   timeout: 86400
+  active-timeout: 1800
   is-log: false
   jwt-secret-key: ${JWT_SECRET_KEY}
 

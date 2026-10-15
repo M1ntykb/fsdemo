@@ -3,6 +3,8 @@ package com.fsdemo.auth;
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fsdemo.audit.LoginGuardService;
+import com.fsdemo.audit.OperLogService;
 import com.fsdemo.common.ApiResult;
 import com.fsdemo.common.ForbiddenException;
 import com.fsdemo.common.satoken.LoginHelper;
@@ -37,13 +39,24 @@ public class AuthService {
     private final TrailService trailService;
     private final PasswordService passwordService;
     private final PermissionService permissionService;
+    private final LoginGuardService loginGuardService;
+    private final OperLogService operLogService;
 
     public ApiResult<Map<String, Object>> login(String username, String password) {
+        String blocked = loginGuardService.rejection(username);
+        if (blocked != null) {
+            operLogService.recordRaw(username, null, null, "LOGIN_FAIL", "登录", null, null, null, blocked);
+            return ApiResult.fail(401, blocked);
+        }
         SysUser user = userMapper.selectOne(new LambdaQueryWrapper<SysUser>()
                 .eq(SysUser::getUserName, username));
         if (user == null || !passwordService.matches(password, user.getPassword())) {
-            return ApiResult.fail(401, "用户名或密码错误");
+            String locked = loginGuardService.onFailure(username);
+            String message = locked == null ? "用户名或密码错误" : locked;
+            operLogService.recordRaw(username, null, null, "LOGIN_FAIL", "登录", null, null, null, message);
+            return ApiResult.fail(401, message);
         }
+        loginGuardService.onSuccess(username);
         if (!passwordService.isHashed(user.getPassword())) {
             user.setPassword(passwordService.encode(password));
             userMapper.updateById(user);

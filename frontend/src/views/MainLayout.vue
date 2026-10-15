@@ -2,8 +2,8 @@
   <div class="app-shell">
     <aside class="app-aside" :class="{ 'is-collapsed': collapsed }">
       <div class="logo">
-        <span class="logo-mark" aria-hidden="true">517</span>
-        <span class="logo-text">五一七大队填报</span>
+        <span class="logo-mark" aria-hidden="true">台</span>
+        <span class="logo-text"><span>项目台账管理</span><span>与绩效考核系统</span></span>
       </div>
             <el-menu :default-active="active" :collapse="collapsed" :collapse-transition="false" router>
         <template v-for="item in visibleMenus" :key="item.path + (item.name || '')">
@@ -27,6 +27,20 @@
           </el-menu-item>
         </template>
       </el-menu>
+      <div class="aside-foot">
+        <button type="button" class="aside-foot-btn" @click="profileVisible = true">
+          <el-icon><User /></el-icon>
+          <span>个人信息</span>
+        </button>
+        <button type="button" class="aside-foot-btn" @click="openPwd">
+          <el-icon><Lock /></el-icon>
+          <span>修改密码</span>
+        </button>
+        <button type="button" class="aside-foot-btn" @click="logout">
+          <el-icon><SwitchButton /></el-icon>
+          <span>退出</span>
+        </button>
+      </div>
     </aside>
     <section class="app-main">
       <header class="app-header">
@@ -37,19 +51,6 @@
           </el-icon>
         </el-button>
         <span class="crumb">{{ title }}</span>
-        <el-dropdown class="user-trigger" trigger="click">
-          <span class="user-trigger">
-            {{ user?.displayName }} · {{ user ? roleLabel(user.roleCode) : "" }}
-            <span v-if="user?.deptName" class="dept">（{{ user.deptName }}）</span>
-          </span>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item @click="profileVisible = true">个人信息</el-dropdown-item>
-              <el-dropdown-item @click="openPwd">修改密码</el-dropdown-item>
-              <el-dropdown-item divided @click="logout">退出</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
       </header>
       <div class="app-body">
         <router-view />
@@ -86,7 +87,7 @@ import { computed, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import type { FormInstance, FormRules } from "element-plus";
 import { ElMessage } from "element-plus";
-import { Collection, Document, Expand, Fold, FolderOpened, Memo, Monitor, OfficeBuilding, Tickets, Upload, User, UserFilled } from "@element-plus/icons-vue";
+import { Collection, DataAnalysis, Document, Expand, Fold, FolderOpened, Lock, Memo, Monitor, OfficeBuilding, SwitchButton, Tickets, Upload, User, UserFilled } from "@element-plus/icons-vue";
 import { changePassword } from "../api";
 import type { RouterVo } from "../menuApi";
 import { menuIndex, readCachedMenus } from "../router/permission";
@@ -101,7 +102,7 @@ if (raw) {
   user.value = JSON.parse(raw) as LoginUser;
 }
 
-const collapsed = ref(false);
+const collapsed = ref(window.matchMedia("(max-width: 991px)").matches);
 const profileVisible = ref(false);
 const pwdVisible = ref(false);
 const pwdLoading = ref(false);
@@ -161,6 +162,7 @@ const iconMap: Record<string, object> = {
   form: Collection,
   list: Memo,
   table: Tickets,
+  chart: DataAnalysis,
   build: Upload,
   system: OfficeBuilding,
   tree: OfficeBuilding,
@@ -196,7 +198,7 @@ function childIndex(parent: RouterVo, child: RouterVo): string {
 
 
 const active = computed(() => route.path);
-const title = computed(() => String(route.meta.title ?? "填报工作台"));
+const title = computed(() => String(route.meta.title ?? "项目台账管理与绩效考核系统"));
 
 function openPwd(): void {
   resetPwd();

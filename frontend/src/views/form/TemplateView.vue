@@ -382,14 +382,14 @@ async function onEditSave(): Promise<void> {
 
 function goFill(row: FormTemplate): void {
   if (row.bizCode === "CLEANUP_TICKET") {
-    void router.push("/cleanup/tickets");
+    void router.push("/month/cleanup/tickets");
     return;
   }
   if (row.bizCode === "CLEANUP_SELF" || row.bizCode === "CLEANUP_COOP") {
-    void router.push({ path: "/cleanup", query: { tab: row.bizCode } });
+    void router.push({ path: "/month/cleanup", query: { tab: row.bizCode } });
     return;
   }
-  void router.push({ path: "/forms", query: { templateId: String(row.id) } });
+  void router.push({ path: "/month/forms", query: { templateId: String(row.id) } });
 }
 
 async function onRemove(row: FormTemplate): Promise<void> {

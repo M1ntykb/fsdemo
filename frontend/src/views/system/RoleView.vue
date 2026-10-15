@@ -15,7 +15,7 @@
       <el-button v-hasPermi="['system:role:add']" type="primary" @click="openAdd">新增</el-button>
     </div>
     <div class="sys-table-card">
-      <el-table v-loading="loading" :data="pagedRows" empty-text="暂无角色">
+      <el-table v-loading="loading" :data="pagedRows" height="100%" empty-text="暂无角色">
         <el-table-column prop="roleName" label="角色名称" width="140" />
         <el-table-column prop="roleKey" label="权限字符" width="180" />
         <el-table-column label="数据范围" width="140">
@@ -32,10 +32,10 @@
           <template #default="{ row }">
             <div class="table-row-actions">
               <el-tooltip content="修改">
-                <el-button v-hasPermi="['system:role:edit']" link type="primary" :icon="Edit" @click="openEdit(row)" />
+                <el-button v-hasPermi="['system:role:edit']" link type="primary" :icon="Edit" aria-label="修改" @click="openEdit(row)" />
               </el-tooltip>
               <el-tooltip content="删除">
-                <el-button v-hasPermi="['system:role:remove']" link type="danger" :icon="Delete" :disabled="(row.roleId ?? 0) <= 5" @click="onRemove(row)" />
+                <el-button v-hasPermi="['system:role:remove']" link type="danger" :icon="Delete" aria-label="删除" :disabled="(row.roleId ?? 0) <= 9" @click="onRemove(row)" />
               </el-tooltip>
             </div>
           </template>
@@ -56,6 +56,9 @@
         <el-form-item label="权限字符" prop="roleKey">
           <el-select v-model="form.roleKey" :disabled="!!form.roleId" style="width: 100%">
             <el-option label="出纳" value="CASHIER" />
+            <el-option label="综合员" value="COMPREHENSIVE" />
+            <el-option label="项目运营中心专员" value="OPS_SPECIALIST" />
+            <el-option label="部门经理" value="DEPT_MANAGER" />
             <el-option label="会计" value="ACCOUNTANT" />
             <el-option label="主任助理" value="DIRECTOR_ASSISTANT" />
             <el-option label="副主任" value="DEPUTY_DIRECTOR" />

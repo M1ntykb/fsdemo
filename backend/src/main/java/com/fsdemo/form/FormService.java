@@ -3,7 +3,9 @@ package com.fsdemo.form;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fsdemo.audit.OperLogService;
 import com.fsdemo.auth.LoginUser;
+import com.fsdemo.period.PeriodStatusService;
 import com.fsdemo.sheet.SheetService;
 import com.fsdemo.system.SysDept;
 import com.fsdemo.system.SysDeptMapper;
@@ -35,6 +37,8 @@ public class FormService {
     private final SheetService sheetService;
     private final SysDeptMapper deptMapper;
     private final TrailService trailService;
+    private final PeriodStatusService periodStatusService;
+    private final OperLogService operLogService;
     private final ObjectMapper objectMapper;
 
     public Map<String, Object> preview(LoginUser user, InputStream in) throws IOException {
@@ -110,6 +114,7 @@ public class FormService {
         }
         templateMapper.updateById(row);
         trailService.record(user, "FORM_TEMPLATE", null, null, null, row.getName(), "update id=" + id, "SUCCESS");
+        operLogService.record(user, "TEMPLATE", row.getName(), null, null, null, "修改模板");
         return toTemplateView(row);
     }
 
@@ -135,7 +140,16 @@ public class FormService {
         checkPeriod(year, month, template);
         FsFormSheet sheet = findSheet(templateId, year, month, orgId);
         if (sheet == null) {
-            sheet = newEmpty(user, template, year, month, orgId);
+            if (month > 0 && CleanupCodes.isMonthly(template.getBizCode()) && !periodStatusService.isEditable(year, month, orgId)) {
+                sheet = new FsFormSheet();
+                sheet.setTemplateId(templateId);
+                sheet.setPeriodYear(year);
+                sheet.setPeriodMonth(month);
+                sheet.setOrgId(orgId);
+                sheet.setDataJson(writeJson(Map.of("rows", List.of(), "meta", Map.of())));
+            } else {
+                sheet = newEmpty(user, template, year, month, orgId);
+            }
         }
         return toSheetView(user, template, sheet);
     }
@@ -263,6 +277,7 @@ public class FormService {
         FormAccess.assertCanWrite(user, orgId);
         FsFormTemplate template = requireTemplate(templateId);
         checkPeriod(year, month, template);
+        assertCleanupEditable(template, year, month, orgId);
         FormSchema schema = readSchema(template);
         List<Map<String, Object>> working = prepareRows(user, template, orgId, rows);
         List<Map<String, Object>> calculated = FormFormulaEngine.applySheet(working, schema.getColumns());
@@ -378,7 +393,16 @@ public class FormService {
         view.put("meta", payload.getOrDefault("meta", Map.of()));
         view.put("updatedBy", sheet.getUpdatedBy());
         view.put("updatedAt", sheet.getUpdatedAt());
+        if (sheet.getPeriodMonth() != null && sheet.getPeriodMonth() > 0 && CleanupCodes.isMonthly(template.getBizCode())) {
+            view.put("periodStatus", periodStatusService.describe(sheet.getPeriodYear(), sheet.getPeriodMonth(), sheet.getOrgId()));
+        }
         return view;
+    }
+
+    private void assertCleanupEditable(FsFormTemplate template, int year, int month, Long orgId) {
+        if (month > 0 && CleanupCodes.isMonthly(template.getBizCode()) && orgId != null) {
+            periodStatusService.assertEditable(year, month, orgId);
+        }
     }
 
     private List<Map<String, Object>> prepareRows(
@@ -463,6 +487,7 @@ public class FormService {
         FormAccess.assertCanWrite(user, orgId);
         FsFormTemplate template = requireTemplate(templateId);
         checkPeriod(year, month, template);
+        assertCleanupEditable(template, year, month, orgId);
         FsFormSheet existing = findSheet(templateId, year, month, orgId);
         if (existing != null) {
             return toSheetView(user, template, existing);

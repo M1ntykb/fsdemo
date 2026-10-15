@@ -12,7 +12,6 @@
         @change="reloadSheet"
       />
       <span class="unit">{{ schema?.unit || "单位：万元" }}</span>
-      <span class="catalog-hint">按模板 + 部门 + 账期填报；出纳仅本公司。</span>
     </div>
     <div class="toolbar print-hide">
       <div class="tool-group">
@@ -36,7 +35,7 @@
     <div v-if="schema?.meta?.length" class="meta print-hide">
       <label v-for="field in schema.meta" :key="field.key" class="form-meta-field">
         {{ field.label }}
-        <el-input v-model="formMeta[field.key]" :disabled="!canEdit" style="width: 200px" />
+        <el-input v-model="formMeta[field.key]" :disabled="!canEdit" />
       </label>
     </div>
     <div class="body">
@@ -55,8 +54,8 @@
       </aside>
       <main class="main">
         <div class="sheet-pane">
-          <div class="sheet-title">{{ title }}</div>
-          <p v-if="!templateId" class="catalog-hint" style="padding: 16px">请先在「表单模板」上传表格生成模板，或在上方选择已有模板。</p>
+          <div class="sheet-title screen-hide">{{ title }}</div>
+          <p v-if="!templateId" class="catalog-hint sheet-empty">请先在「表单模板」上传表格生成模板，或在上方选择已有模板。</p>
           <SheetGrid
             v-else
             v-model:rows="rows"

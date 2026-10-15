@@ -170,15 +170,23 @@ fsdemo/
       monitor/             在线用户强退
       org/                 填报用组织树
       sheet/               测算表核心
+      approval/            申请实例、统一流转/查询/权限、V28 历史迁移
+      period/              月报业务状态、基线与快照
+      perf/                年度考核业务及年度审批处理器
       trail/               过程流痕
       form/                动态表单（上传 Excel 生成填报）
-    src/main/resources/db/migration/   V1–V7
+    src/main/resources/db/migration/   H2 SQL V1–V27
+    src/main/resources/db/migration-mysql/ MySQL SQL 同号
+    src/main/java/com/fsdemo/approval/migration/ V28 共享 Java 迁移
     data/fsdemo*           仅 h2 profile 本地文件库（勿提交；实账在 MySQL finance）
   frontend/src/
     views/MainLayout.vue   浅侧栏 + 白顶栏 + 历史归档
     views/LoginView.vue    正式双栏登录
     views/WorkbenchView.vue 填报工作台
     views/ArchiveView.vue  历史账期归档导入
+    views/approval/        审批中心
+    approval/              审批 API/类型、轻入口、共享覆盖抽屉
+    views/perf/            年度考核及全院总表
     views/form/            动态表单、收入清理、清理工单、模板
     views/system/          部门/用户/角色
     views/monitor/         在线用户
@@ -223,6 +231,19 @@ fsdemo/
 - `GET /sheets/archives` `POST /sheets/archive-preview` `POST /sheets/archive-import`
 
 表 `kind`：`DETAIL` | `SUMMARY` | `PROJECT`。`PROJECT` 的 year/month 会被服务端改写成 `0,0`。
+
+**审批（2026-10-13）**
+
+- `GET /approvals`：`tab=todo|done|mine`，可筛 `flow/orgId/year/month/status`，`page/pageSize`；返回 `rows,total,page,pageSize`。权限及办理人过滤在数据库分页前执行。
+- `GET /approvals/context?flow=MONTH|YEAR&year&month&orgId`：业务状态、当前实例／轮次、任务、版本、`availableActions`。年度固定 `month=0,orgId=0`。
+- `GET /approvals/{instanceId}`：`context,nodes,timeline`，完整保留转交、重复审批、撤销和回文。`GET .../targets` 与 `GET .../candidates` 由服务端返回合格目标。
+- `POST /approvals/submit`：`flow,year,month,orgId,comment?`；同业务已有活动申请时返回 409，不重置流程。
+- `POST /approvals/{instanceId}/actions`：`action,taskId,version,comment?,targetNode?,toUsername?`。动作 `AGREE/RETURN/RETURN_TO/TRANSFER/WITHDRAW/UNDO/COMPLETE`，提交为单独接口。
+- 状态 `DRAFT/RUNNING/RETURNED/WITHDRAWN/APPROVED/ARCHIVED`；`ARCHIVED` 表示无法可靠还原的旧历史，只读。月报 `APPROVED` 是初稿通过；年度 `APPROVED` 是已锁定。
+- `RETURN/RETURN_TO/UNDO` 的 `comment` 必填，纯文本最大 1,000 字，超长返回 400。`RETURN_TO` 只允许本轮更早的已走节点（包括提交），不允许前跳。
+- 旧 `/sheets/period/*`、`/perf/year/*`、`/flows/*` HTTP 办理入口保留响应形状，必须携带 `instanceId,taskId,version`。兼容撤回若执行 `UNDO` 必须同时给 `comment`；旧请求不能绑定新轮次。
+- 单位范围、当前数据库账号/角色、节点资格与指定办理人统一校验。业务行锁、活动槽唯一约束及版本 CAS 串行化动作；冲突返回 409，失败不生成额外任务或快照。
+- 公用查询不依赖业务服务；`ApprovalCoordinator` 调用 `MonthApprovalHandler/YearApprovalHandler` 完成业务状态、日志和基线／快照回写。业务保存也使用相同的业务行锁。
 
 **动态表单**
 

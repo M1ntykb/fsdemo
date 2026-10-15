@@ -1,6 +1,11 @@
 package com.fsdemo.sheet;
 
+import com.fsdemo.approval.ApprovalAction;
+import com.fsdemo.approval.ApprovalCoordinator;
+import com.fsdemo.approval.ApprovalRef;
+
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import com.fsdemo.auth.AuthService;
 import com.fsdemo.auth.LoginUser;
 import com.fsdemo.common.ApiResult;
@@ -17,6 +22,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.fsdemo.period.PeriodStatusService;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
@@ -28,6 +35,8 @@ import java.util.Map;
 public class SheetController {
 
     private final SheetService sheetService;
+    private final PeriodStatusService periodStatusService;
+    private final ApprovalCoordinator approvals;
     private final AuthService authService;
 
     @GetMapping
@@ -66,6 +75,53 @@ public class SheetController {
         return ApiResult.ok(Map.of("copied", copied));
     }
 
+    @SaCheckPermission("workbench:period:submit")
+    @PostMapping("/period/submit")
+    public ApiResult<Map<String, Object>> submitPeriod(@RequestBody PeriodBody body) {
+        return ApiResult.ok(periodStatusService.submit(authService.requireUser(), body.year, body.month, body.orgId));
+    }
+
+    @SaCheckPermission("workbench:period:return")
+    @PostMapping("/period/return")
+    public ApiResult<Map<String, Object>> returnPeriod(@RequestBody PeriodBody body) {
+        LoginUser user = authService.requireUser();
+        ApprovalRef ref = new ApprovalRef("MONTH", body.year, body.month, body.orgId);
+        approvals.compatibilityExpected(user, ref, body.instanceId, body.taskId, body.version, ApprovalAction.RETURN, body.comment, null, null);
+        return ApiResult.ok(periodStatusService.describe(body.year, body.month, body.orgId));
+    }
+
+    @SaCheckPermission("workbench:period:agree")
+    @PostMapping("/period/agree")
+    public ApiResult<Map<String, Object>> agreePeriod(@RequestBody PeriodBody body) {
+        LoginUser user = authService.requireUser();
+        ApprovalRef ref = new ApprovalRef("MONTH", body.year, body.month, body.orgId);
+        approvals.compatibilityExpected(user, ref, body.instanceId, body.taskId, body.version, ApprovalAction.AGREE, body.comment, null, null);
+        return ApiResult.ok(periodStatusService.describe(body.year, body.month, body.orgId));
+    }
+
+    @SaCheckPermission("workbench:period:lock")
+    @PostMapping("/period/lock")
+    public ApiResult<Map<String, Object>> lockPeriod(@RequestBody PeriodBody body) {
+        LoginUser user = authService.requireUser();
+        ApprovalRef ref = new ApprovalRef("MONTH", body.year, body.month, body.orgId);
+        approvals.compatibilityExpected(user, ref, body.instanceId, body.taskId, body.version, ApprovalAction.COMPLETE, body.comment, null, null);
+        return ApiResult.ok(periodStatusService.describe(body.year, body.month, body.orgId));
+    }
+
+    @SaCheckPermission(value = {
+            "workbench:period:submit",
+            "workbench:period:agree",
+            "workbench:period:return",
+            "workbench:period:lock"
+    }, mode = SaMode.OR)
+    @PostMapping("/period/withdraw")
+    public ApiResult<Map<String, Object>> withdrawPeriod(@RequestBody PeriodBody body) {
+        LoginUser user = authService.requireUser();
+        ApprovalRef ref = new ApprovalRef("MONTH", body.year, body.month, body.orgId);
+        approvals.compatibilityWithdrawExpected(user, ref, body.instanceId, body.taskId, body.version, body.comment);
+        return ApiResult.ok(periodStatusService.describe(body.year, body.month, body.orgId));
+    }
+
     @PostMapping("/pull-projects")
     public ApiResult<Map<String, Object>> pullProjects(@RequestBody SaveRequest req) {
         LoginUser user = authService.requireUser();
@@ -92,7 +148,7 @@ public class SheetController {
     ) {
         LoginUser user = authService.requireUser();
         try {
-            return ApiResult.ok(sheetService.previewArchive(user, year, month, readXlsx(file)));
+            return ApiResult.ok(sheetService.previewArchive(user, year, month, readXlsx(file), file.getOriginalFilename()));
         } catch (IllegalArgumentException ex) {
             throw ex;
         } catch (Exception ex) {
@@ -109,7 +165,7 @@ public class SheetController {
     ) {
         LoginUser user = authService.requireUser();
         try {
-            return ApiResult.ok(sheetService.importArchive(user, year, month, readXlsx(file)));
+            return ApiResult.ok(sheetService.importArchive(user, year, month, readXlsx(file), file.getOriginalFilename()));
         } catch (IllegalArgumentException ex) {
             throw ex;
         } catch (Exception ex) {
@@ -167,6 +223,17 @@ public class SheetController {
         private String kind;
         private List<Map<String, Object>> rows;
         private List<Map<String, Object>> extraColumns;
+    }
+
+    @Data
+    public static class PeriodBody {
+        private Long instanceId;
+        private Long taskId;
+        private Integer version;
+        private int year;
+        private int month;
+        private long orgId;
+        private String comment;
     }
 
     @Data

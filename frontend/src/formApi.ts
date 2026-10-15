@@ -1,5 +1,5 @@
 import { http } from "./http";
-import type { SheetRow } from "./types";
+import type { PeriodStatus, SheetRow } from "./types";
 import type { GridColumn } from "./sheetColumns";
 
 export interface FormMetaField {
@@ -60,6 +60,7 @@ export interface FormSheetView {
   meta: Record<string, unknown>;
   updatedBy?: string;
   updatedAt?: string;
+  periodStatus?: PeriodStatus;
 }
 
 function unwrap<T>(data: { code: number; message?: string; data: T }): T {

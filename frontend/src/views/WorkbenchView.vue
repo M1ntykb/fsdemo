@@ -1,38 +1,59 @@
 <template>
   <div class="workbench">
-    <nav class="sheet-tabs print-hide" aria-label="填报页签">
-      <button type="button" class="tab" :class="{ on: page === 'sheet' && kind === 'PROJECT' }" @click="openProjectTab">项目信息</button>
-      <button type="button" class="tab" :class="{ on: page === 'sheet' && (kind === 'DETAIL' || kind === 'OVERVIEW') }" @click="openDetailTab">明细</button>
-      <button
-        v-if="user?.fullAccess"
-        type="button"
-        class="tab"
-        :class="{ on: page === 'sheet' && kind === 'SUMMARY' }"
-        @click="page = 'sheet'; openSummary()"
-      >
-        汇总
-      </button>
-      <button type="button" class="tab" :class="{ on: page === 'trail' }" @click="openTrail">过程流痕</button>
-    </nav>
-    <div v-if="page === 'sheet'" class="meta print-hide">
-      <el-tag type="primary">{{ sheetTag }}</el-tag>
-      <el-date-picker
-        v-model="period"
-        type="month"
-        format="YYYY年MM月"
-        value-format="YYYY-MM"
-        :disabled="kind === 'PROJECT'"
-        @change="reloadAll"
-      />
-      <span class="unit">单位：万元</span>
-      <span v-if="kind === 'PROJECT'" class="catalog-hint">项目台账不随账期；按项目卡片维护，合同情况供收入明细引用</span>
-      <span v-else-if="kind === 'DETAIL'" class="catalog-hint">合同情况来自项目信息；结算与成本等月度列在本表填写</span>
+    <div v-if="page === 'sheet'" class="sheet-command print-hide">
+      <nav class="sheet-tabs" aria-label="填报页签">
+        <button type="button" class="tab" :class="{ on: kind === 'PROJECT' }" @click="openProjectTab">项目信息</button>
+        <button type="button" class="tab" :class="{ on: kind === 'DETAIL' || kind === 'OVERVIEW' }" @click="openDetailTab">明细</button>
+        <button
+          v-if="user?.fullAccess"
+          type="button"
+          class="tab"
+          :class="{ on: kind === 'SUMMARY' }"
+          @click="openSummary()"
+        >
+          汇总
+        </button>
+        <button type="button" class="tab" @click="openTrail">过程流痕</button>
+      </nav>
+      <div class="meta">
+        <el-tag type="primary">{{ sheetTag }}</el-tag>
+        <el-date-picker
+          v-model="period"
+          type="month"
+          format="YYYY年MM月"
+          value-format="YYYY-MM"
+          :disabled="kind === 'PROJECT'"
+          @change="reloadAll"
+        />
+        <el-tooltip v-if="sheetHint" :content="sheetHint" placement="bottom">
+          <span class="catalog-hint" tabindex="0">说明</span>
+        </el-tooltip>
+        <div class="approval-meta">
+          <ApprovalEntry
+            v-if="periodApplies && !showOverview && currentOrgId > 0"
+            ref="approvalEntry"
+            :context="approvalContext"
+            :loading="approvalLoading || submittingApproval"
+            :disabled="saving || sheetLoading"
+            @submit="onSubmitApproval"
+            @done="onApprovalDone"
+          />
+
+        </div>
+        <span class="unit">单位：万元</span>
+      </div>
     </div>
-    <div v-if="page === 'sheet'" class="toolbar print-hide">
+    <nav v-else class="sheet-tabs print-hide" aria-label="填报页签">
+      <button type="button" class="tab" @click="openProjectTab">项目信息</button>
+      <button type="button" class="tab" @click="openDetailTab">明细</button>
+      <button v-if="user?.fullAccess" type="button" class="tab" @click="openSummary()">汇总</button>
+      <button type="button" class="tab on" @click="openTrail">过程流痕</button>
+    </nav>
+    <div v-if="page === 'sheet'" class="toolbar toolbar-scroll print-hide">
       <div class="tool-group">
         <el-button @click="reloadAll">刷新</el-button>
-        <el-button type="primary" :disabled="kind === 'OVERVIEW' || !canEditCurrent" @click="onSave">保存</el-button>
-        <el-button :disabled="kind === 'OVERVIEW'" @click="onCalc">计算</el-button>
+        <el-button type="primary" :loading="saving" :disabled="kind === 'OVERVIEW' || !canEditCurrent" @click="onSave">保存</el-button>
+        <el-button :disabled="kind === 'OVERVIEW' || !canEditCurrent" @click="onCalc">计算</el-button>
       </div>
       <div class="tool-group">
         <el-button :disabled="!canEditCurrent || !canEditRows" @click="addRow">增行</el-button>
@@ -57,9 +78,13 @@
       <input ref="xlsxRef" class="file-hidden" type="file" accept=".xlsx" @change="onXlsx" />
     </div>
     <div v-if="page === 'sheet'" class="body">
-      <aside class="sider print-hide">
-        <el-input v-model="filter" placeholder="搜索单位" size="small" />
+      <aside class="sider print-hide" :class="{ 'is-collapsed': orgCollapsed }">
+        <button type="button" class="sider-toggle" :aria-expanded="!orgCollapsed" @click="orgCollapsed = !orgCollapsed">
+          {{ orgCollapsed ? "单位" : "收起" }}
+        </button>
+        <el-input v-show="!orgCollapsed" v-model="filter" placeholder="搜索单位" size="small" />
         <el-tree
+          v-show="!orgCollapsed"
           ref="treeRef"
           :data="tree"
           :props="{ label: 'name', children: 'children' }"
@@ -72,13 +97,15 @@
       </aside>
       <main class="main">
         <div v-if="showOverview" class="overview">
-          <h3>各公司小表总览 {{ year }}年{{ month }}月</h3>
           <el-table :data="overview" height="100%" @row-click="onOverviewRow">
             <el-table-column prop="orgName" label="单位" min-width="180" />
             <el-table-column prop="branch" label="分院" width="120">
               <template #default="{ row }">{{ branchLabel(row.branch) }}</template>
             </el-table-column>
             <el-table-column prop="rowCount" label="明细行数" width="100" />
+            <el-table-column prop="periodStatus" label="账期" width="100">
+              <template #default="{ row }">{{ periodLabel(row.periodStatus) }}</template>
+            </el-table-column>
             <el-table-column prop="exists" label="本月已建表" width="110">
               <template #default="{ row }">{{ row.exists ? "是" : "否" }}</template>
             </el-table-column>
@@ -91,7 +118,7 @@
           </el-table>
         </div>
         <div v-else class="sheet-pane">
-          <div class="sheet-title">{{ title }}</div>
+          <div class="sheet-title screen-hide">{{ title }}</div>
           <ProjectCatalog
             v-if="kind === 'PROJECT'"
             v-model:rows="rows"
@@ -106,7 +133,9 @@
             v-model:selected-index="selectedIndex"
             :extra-columns="extraColumns"
             :readonly="!canEditCurrent"
+            :changes="periodStatus.changes ?? []"
             :schema="gridSchema"
+            :period-year="year"
             :projects="projects"
           />
         </div>
@@ -119,8 +148,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { ElMessage, ElMessageBox, ElTree } from "element-plus";
+import { ElMessage, ElMessageBox, ElTree, ElTooltip } from "element-plus";
 import SheetGrid from "../components/SheetGrid.vue";
+import ApprovalEntry from "../approval/ApprovalEntry.vue";
+import { fetchApprovalContext, submitApproval } from "../approval/api";
+import type { ApprovalSummary } from "../approval/types";
 import ProjectCatalog from "../components/ProjectCatalog.vue";
 import TrailPanel from "../components/TrailPanel.vue";
 import {
@@ -137,7 +169,7 @@ import {
   saveSheet,
   type OverviewItem,
 } from "../api";
-import type { ExtraColumn, LoginUser, OrgNode, ProjectOption, SheetRow, SheetView } from "../types";
+import type { ExtraColumn, LoginUser, OrgNode, PeriodStatus, ProjectOption, SheetRow, SheetView } from "../types";
 import { DETAIL_COLUMNS, PROJECT_COLUMNS, PROJECT_PICKER_COLUMN } from "../sheetColumns";
 
 type WorkbenchKind = "OVERVIEW" | "DETAIL" | "SUMMARY" | "PROJECT";
@@ -163,6 +195,7 @@ const extraColumns = ref<ExtraColumn[]>([]);
 const projects = ref<ProjectOption[]>([]);
 const selectedIndex = ref(-1);
 const showOverview = ref(true);
+const orgCollapsed = ref(true);
 const kind = ref<WorkbenchKind>("OVERVIEW");
 const preferredKind = ref<CompanyKind>("PROJECT");
 const currentFillable = ref(false);
@@ -170,16 +203,57 @@ const page = ref<"sheet" | "trail">("sheet");
 const currentOrgId = ref<number>(1);
 const currentName = ref("各公司总览");
 
+const sheetHint = computed(() => {
+  switch (kind.value) {
+    case "PROJECT":
+      return "项目台账不随账期。按项目卡片维护，合同情况供收入明细引用。";
+    case "DETAIL":
+      return "合同情况来自项目信息。结算与成本等月度列在本表填写。";
+    case "SUMMARY":
+    case "OVERVIEW":
+      return "";
+    default: {
+      const _never: never = kind.value;
+      return _never;
+    }
+  }
+});
+
 const year = computed(() => Number(period.value.slice(0, 4)));
 const month = computed(() => Number(period.value.slice(5, 7)));
 
 const canEditRows = computed(() => kind.value === "DETAIL" || kind.value === "PROJECT");
 
+const saving = ref(false);
+const sheetLoading = ref(false);
+const submittingApproval = ref(false);
+const savedSnapshot = ref("");
+const approvalContext = ref<ApprovalSummary | null>(null);
+const approvalLoading = ref(false);
+const approvalEntry = ref<InstanceType<typeof ApprovalEntry> | null>(null);
+let sheetRequest = 0;
+let openedApproval = "";
+const sheetKey = computed(() => `${year.value}:${month.value}:${currentOrgId.value}:${kind.value}:${showOverview.value}`);
+const dirty = computed(() => JSON.stringify({ rows: rows.value, extraColumns: extraColumns.value }) !== savedSnapshot.value);
+const periodStatus = ref<PeriodStatus>({
+  status: "DRAFT",
+  returned: false,
+  editable: true,
+  applies: false,
+  hint: "",
+});
+
+const periodApplies = computed(() => kind.value === "DETAIL" || kind.value === "SUMMARY");
+
 const canEditCurrent = computed(() => {
   if (!user.value) {
     return false;
   }
+  if (saving.value || sheetLoading.value || submittingApproval.value) return false;
   if (kind.value === "OVERVIEW") {
+    return false;
+  }
+  if (periodApplies.value && periodStatus.value.applies && !periodStatus.value.editable) {
     return false;
   }
   if (user.value.fullAccess) {
@@ -220,7 +294,7 @@ const title = computed(() => {
     case "SUMMARY":
       return `未结算收入明细表 · 汇总 · ${year.value}年${month.value}月`;
     case "PROJECT":
-      return `项目信息 · ${currentName.value}（合同情况台账）`;
+      return `项目信息 · ${currentName.value}`;
     case "DETAIL":
       return `未结算收入明细表 · ${currentName.value} · ${year.value}年${month.value}月`;
     case "OVERVIEW":
@@ -246,9 +320,17 @@ function applyPayload(data: SheetView): void {
   const keepId = selectedIndex.value >= 0 ? rows.value[selectedIndex.value]?.id : undefined;
   rows.value = data.rows;
   extraColumns.value = data.extraColumns ?? extraColumns.value;
+  periodStatus.value = data.periodStatus ?? {
+    status: "DRAFT",
+    returned: false,
+    editable: true,
+    applies: false,
+    hint: "",
+  };
   if (data.projects) {
     projects.value = data.projects;
   }
+  savedSnapshot.value = JSON.stringify({ rows: rows.value, extraColumns: extraColumns.value });
   const kept = keepId ? data.rows.findIndex((row) => row.id === keepId) : -1;
   if (kept >= 0) {
     selectedIndex.value = kept;
@@ -284,16 +366,34 @@ watch(filter, (value) => {
   treeRef.value?.filter(value);
 });
 
-watch(
-  () => route.query.period,
-  (value) => {
-    const next = typeof value === "string" ? parsePeriod(value) : null;
-    if (next && next !== period.value) {
-      period.value = next;
-      void reloadAll();
-    }
-  },
-);
+watch(sheetKey, () => {
+  ++sheetRequest;
+  approvalContext.value = null;
+  approvalLoading.value = false;
+  sheetLoading.value = false;
+  savedSnapshot.value = "";
+}, { flush: "sync" });
+
+watch(() => [route.query.period, route.query.orgId, route.query.kind, route.query.approval], () => {
+  if (!user.value) return;
+  applyRouteSelection();
+  void reloadAll();
+});
+
+function applyRouteSelection(): void {
+  const next = typeof route.query.period === "string" ? parsePeriod(route.query.period) : null;
+  if (next) period.value = next;
+  const orgId = Number(route.query.orgId);
+  const node = Number.isFinite(orgId) ? findOrgNode(tree.value, orgId) : null;
+  if (node?.fillable) {
+    currentOrgId.value = node.id;
+    currentName.value = node.name;
+    currentFillable.value = true;
+    showOverview.value = false;
+    kind.value = route.query.kind === "PROJECT" ? "PROJECT" : "DETAIL";
+    page.value = "sheet";
+  }
+}
 
 onMounted(async () => {
   const raw = sessionStorage.getItem("user");
@@ -303,6 +403,7 @@ onMounted(async () => {
   }
   user.value = JSON.parse(raw) as LoginUser;
   tree.value = await fetchOrgTree();
+  applyRouteSelection();
   await reloadAll();
 });
 
@@ -314,8 +415,43 @@ async function reloadAll(): Promise<void> {
 }
 
 async function loadSheet(): Promise<void> {
-  const data = await fetchSheet(year.value, month.value, currentOrgId.value, apiKind());
-  applyPayload(data);
+  const request = ++sheetRequest;
+  const key = sheetKey.value;
+  const ref = { flow: "MONTH" as const, year: year.value, month: month.value, orgId: currentOrgId.value };
+  const sheetKind = apiKind();
+  sheetLoading.value = true;
+  approvalLoading.value = periodApplies.value && ref.orgId > 0;
+  approvalContext.value = null;
+  try {
+    const data = await fetchSheet(ref.year, ref.month, ref.orgId, sheetKind);
+    if (request !== sheetRequest || key !== sheetKey.value) return;
+    applyPayload(data);
+    if (periodApplies.value && ref.orgId > 0) {
+      const context = await fetchApprovalContext(ref);
+      if (request !== sheetRequest || key !== sheetKey.value) return;
+      approvalContext.value = context;
+      approvalLoading.value = false;
+      sheetLoading.value = false;
+      await nextTick();
+      const requested = typeof route.query.approval === "string" ? route.query.approval : "";
+      if (requested && String(context.instanceId) === requested && openedApproval !== key + ":" + requested) {
+        openedApproval = key + ":" + requested;
+        approvalEntry.value?.open();
+      }
+    }
+  } catch (e) {
+    if (request === sheetRequest && key === sheetKey.value) ElMessage.error(e instanceof Error ? e.message : "加载失败");
+  } finally {
+    if (request === sheetRequest && key === sheetKey.value) {
+      sheetLoading.value = false;
+      approvalLoading.value = false;
+    }
+  }
+}
+
+async function onApprovalDone(): Promise<void> {
+  await loadSheet();
+  overview.value = await fetchOverview(year.value, month.value);
 }
 
 function openCompanySheet(orgId: number, name: string, nextKind: CompanyKind, actionDetail: string): void {
@@ -378,10 +514,12 @@ function openProjectTab(): void {
   }
   showOverview.value = true;
   kind.value = "OVERVIEW";
-  ElMessage.info("请选择左侧单位维护项目信息");
+  orgCollapsed.value = false;
+  ElMessage.info("请在左侧选择要维护的单位");
 }
 
 function openSummary(): void {
+  page.value = "sheet";
   showOverview.value = false;
   currentFillable.value = false;
   kind.value = "SUMMARY";
@@ -520,22 +658,76 @@ function findDuplicateProjectId(list: SheetRow[]): string | null {
   return null;
 }
 
+async function saveCurrentSheet(): Promise<void> {
+  if (saving.value) throw new Error("正在保存，请稍候");
+  const key = sheetKey.value;
+  if (kind.value === "DETAIL" && findDuplicateProjectId(rows.value)) throw new Error("同一单位同一账期下，同一项目只能有一行明细");
+  saving.value = true;
+  try {
+    const payload = JSON.parse(JSON.stringify({ rows: rows.value, extraColumns: extraColumns.value })) as { rows: SheetRow[]; extraColumns: ExtraColumn[] };
+    const data = await saveSheet(year.value, month.value, currentOrgId.value, apiKind(), payload.rows, payload.extraColumns);
+    if (key !== sheetKey.value) throw new Error("当前表已切换，请在原表重新提交");
+    applyPayload(data);
+  } finally {
+    saving.value = false;
+  }
+}
+
 async function onSave(): Promise<void> {
   try {
-    if (kind.value === "DETAIL" || apiKind() === "DETAIL") {
-      const dup = findDuplicateProjectId(rows.value);
-      if (dup) {
-        ElMessage.error("同一单位同一账期下，同一项目只能有一行明细");
-        return;
-      }
-    }
-    const data = await saveSheet(year.value, month.value, currentOrgId.value, apiKind(), rows.value, extraColumns.value);
-    applyPayload(data);
+    await saveCurrentSheet();
     ElMessage.success("已保存");
     overview.value = await fetchOverview(year.value, month.value);
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : "保存失败");
   }
+}
+
+async function onSubmitApproval(): Promise<void> {
+  if (submittingApproval.value || !approvalContext.value?.availableActions.includes("SUBMIT")) return;
+  const key = sheetKey.value;
+  const ref = { flow: "MONTH" as const, year: year.value, month: month.value, orgId: currentOrgId.value };
+  submittingApproval.value = true;
+  try {
+    if (dirty.value) await ElMessageBox.confirm("当前表有未保存修改，保存成功后提交本版申请。", "保存并提交", { confirmButtonText: "保存并提交", cancelButtonText: "取消" });
+    else await ElMessageBox.confirm("提交当前已保存的数据，审批期间本版数据只读。", "提交申请", { confirmButtonText: "提交申请", cancelButtonText: "取消" });
+    if (key !== sheetKey.value) throw new Error("当前表已切换，请重新提交");
+    if (dirty.value) await saveCurrentSheet();
+    if (key !== sheetKey.value) throw new Error("当前表已切换，请重新提交");
+    await submitApproval(ref);
+    ElMessage.success("已提交申请");
+    if (key === sheetKey.value) await onApprovalDone();
+  } catch (e) {
+    if (e !== "cancel" && e !== "close") ElMessage.error(e instanceof Error ? e.message : "提交失败");
+  } finally {
+    submittingApproval.value = false;
+  }
+}
+
+function periodLabel(status?: string): string {
+  switch (status) {
+    case "SUBMITTED":
+      return "初审中";
+    case "LOCKED":
+      return "初稿已通过";
+    case "DRAFT":
+      return "草稿";
+    default:
+      return "草稿";
+  }
+}
+
+function findOrgNode(nodes: OrgNode[], id: number): OrgNode | null {
+  for (const node of nodes) {
+    if (node.id === id) {
+      return node;
+    }
+    const child = findOrgNode(node.children || [], id);
+    if (child) {
+      return child;
+    }
+  }
+  return null;
 }
 
 async function onCalc(): Promise<void> {
@@ -667,3 +859,7 @@ async function note(action: string, detail?: string): Promise<void> {
 }
 
 </script>
+
+<style scoped>
+.approval-meta { flex: 0 0 auto; min-width: 0; }
+</style>

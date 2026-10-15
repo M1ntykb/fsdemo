@@ -1,4 +1,4 @@
-import type { ExtraColumn, LoginUser, OrgNode, SheetRow, SheetView, TrailItem } from "./types";
+import type { ExtraColumn, LoginUser, OrgNode, PeriodStatus, SheetRow, SheetView, TrailItem } from "./types";
 import { http } from "./http";
 
 export async function changePassword(oldPassword: string, newPassword: string) {
@@ -169,6 +169,143 @@ export async function openNewMonth(year: number, month: number) {
   return data.data;
 }
 
+export async function submitPeriod(year: number, month: number, orgId: number) {
+  return postPeriod("/sheets/period/submit", year, month, orgId);
+}
+
+export interface FlowExpectation { instanceId: number; taskId: number; version: number }
+
+export async function returnPeriod(year: number, month: number, orgId: number, comment?: string, expected?: FlowExpectation) {
+  return postPeriod("/sheets/period/return", year, month, orgId, comment, expected);
+}
+
+export async function agreePeriod(year: number, month: number, orgId: number, comment?: string, expected?: FlowExpectation) {
+  return postPeriod("/sheets/period/agree", year, month, orgId, comment, expected);
+}
+
+export async function lockPeriod(year: number, month: number, orgId: number, expected?: FlowExpectation) {
+  return postPeriod("/sheets/period/lock", year, month, orgId, undefined, expected);
+}
+
+export async function withdrawPeriod(year: number, month: number, orgId: number, expected?: FlowExpectation, comment?: string) {
+  return postPeriod("/sheets/period/withdraw", year, month, orgId, comment, expected);
+}
+
+async function postPeriod(url: string, year: number, month: number, orgId: number, comment?: string, expected?: FlowExpectation): Promise<PeriodStatus> {
+  if (!url.endsWith("/submit") && !expected) throw new Error("请刷新审批详情后再办理");
+  const { data } = await http.post<{ code: number; message: string; data: PeriodStatus }>(url, {
+    ...expected,
+    year,
+    month,
+    orgId,
+    comment,
+  });
+  if (data.code !== 0) {
+    throw new Error(data.message);
+  }
+  return data.data;
+}
+
+export interface FlowTrailItem {
+  id: number;
+  node: string;
+  action: string;
+  username?: string;
+  comment?: string | null;
+  createdAt?: string;
+}
+
+export type FlowKind = "MONTH" | "YEAR";
+
+export async function fetchFlowTrail(flow: FlowKind, year: number, month = 0, orgId = 0) {
+  const { data } = await http.get<{ code: number; message?: string; data: FlowTrailItem[] }>("/flows/trail", {
+    params: { flow, year, month, orgId },
+  });
+  if (data.code !== 0) {
+    throw new Error(data.message || "加载失败");
+  }
+  return data.data;
+}
+
+export interface FlowNodeView {
+  code: string;
+  label: string;
+  state: string;
+  displayName?: string | null;
+  action?: string | null;
+  at?: string | null;
+}
+
+export interface FlowOpinion {
+  code: string;
+  label: string;
+  action?: string | null;
+  displayName?: string | null;
+  comment?: string | null;
+  at?: string | null;
+}
+
+export interface FlowBoard {
+  instanceId?: number | null;
+  taskId?: number | null;
+  version?: number | null;
+  node: string | null;
+  canAct: boolean;
+  canWithdraw?: boolean;
+  nodes: FlowNodeView[];
+  opinions: FlowOpinion[];
+}
+
+export interface FlowPerson {
+  username: string;
+  displayName: string;
+}
+
+export async function fetchFlowBoard(flow: FlowKind, year: number, month = 0, orgId = 0): Promise<FlowBoard> {
+  const { data } = await http.get<{ code: number; message?: string; data: FlowBoard }>("/flows/view", {
+    params: { flow, year, month, orgId },
+  });
+  if (data.code !== 0) {
+    throw new Error(data.message || "加载失败");
+  }
+  return data.data;
+}
+
+export async function fetchFlowCandidates(flow: FlowKind, year: number, month = 0, orgId = 0): Promise<FlowPerson[]> {
+  const { data } = await http.get<{ code: number; message?: string; data: FlowPerson[] }>("/flows/candidates", {
+    params: { flow, year, month, orgId },
+  });
+  if (data.code !== 0) {
+    throw new Error(data.message || "加载失败");
+  }
+  return data.data;
+}
+
+export async function transferFlow(
+  flow: FlowKind,
+  year: number,
+  month: number,
+  orgId: number,
+  toUsername: string,
+  comment?: string,
+  expected?: FlowExpectation,
+): Promise<FlowBoard> {
+  if (!expected) throw new Error("请刷新审批详情后再转交");
+  const { data } = await http.post<{ code: number; message?: string; data: FlowBoard }>("/flows/transfer", {
+    ...expected,
+    flow,
+    year,
+    month,
+    orgId,
+    toUsername,
+    comment,
+  });
+  if (data.code !== 0) {
+    throw new Error(data.message || "转交失败");
+  }
+  return data.data;
+}
+
 export async function fetchTrails(params: {
   roleCode?: string;
   username?: string;
@@ -276,4 +413,42 @@ export interface OverviewItem {
   exists: boolean;
   updatedAt?: string;
   rowCount: number;
+  periodStatus?: string;
+  periodHint?: string;
+}
+
+export interface SnapshotListItem {
+  sourceNo: string;
+  kind: string;
+  year: number;
+  month: number;
+  lockedBy?: string | null;
+  lockedAt?: string | null;
+}
+
+export interface SnapshotPayload {
+  sourceNo?: string;
+  kind?: string;
+  year?: number;
+  rows?: Record<string, unknown>[];
+  lockedBy?: string | null;
+  lockedAt?: string | null;
+}
+
+export async function fetchSnapshotList(): Promise<SnapshotListItem[]> {
+  const { data } = await http.get<{ code: number; message?: string; data: SnapshotListItem[] }>("/snapshots/list");
+  if (data.code !== 0) {
+    throw new Error(data.message || "加载失败");
+  }
+  return data.data ?? [];
+}
+
+export async function fetchSnapshot(year: number, month: number, kind: "SUMMARY" | "ROLLUP"): Promise<SnapshotPayload> {
+  const { data } = await http.get<{ code: number; message?: string; data: SnapshotPayload }>("/snapshots", {
+    params: { year, month, kind },
+  });
+  if (data.code !== 0) {
+    throw new Error(data.message || "加载失败");
+  }
+  return data.data;
 }

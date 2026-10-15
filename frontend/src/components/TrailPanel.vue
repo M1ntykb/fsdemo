@@ -2,7 +2,6 @@
   <section class="trail-page" aria-labelledby="trail-title">
     <div class="trail-head">
       <h2 id="trail-title">过程流痕</h2>
-      <p class="hint">{{ user.fullAccess ? "可按角色、人员、动作和账期查询全部操作。" : "出纳仅能查看本人操作记录。" }}</p>
     </div>
     <form class="trail-filters" @submit.prevent="search">
       <el-select v-if="user.fullAccess" v-model="roleCode" clearable placeholder="角色" style="width: 140px">
@@ -86,6 +85,9 @@ const range = ref<[string, string] | "">("");
 
 const roleOptions: { value: RoleCode; label: string }[] = [
   { value: "CASHIER", label: "出纳" },
+  { value: "COMPREHENSIVE", label: "综合员" },
+  { value: "OPS_SPECIALIST", label: "项目运营中心专员" },
+  { value: "DEPT_MANAGER", label: "部门经理" },
   { value: "ACCOUNTANT", label: "会计" },
   { value: "DIRECTOR_ASSISTANT", label: "主任助理" },
   { value: "DEPUTY_DIRECTOR", label: "副主任" },
@@ -181,7 +183,7 @@ async function search(): Promise<void> {
 }
 
 function roleText(code: string): string {
-  const known: RoleCode[] = ["CASHIER", "ACCOUNTANT", "DIRECTOR_ASSISTANT", "DEPUTY_DIRECTOR", "DIRECTOR"];
+  const known: RoleCode[] = ["CASHIER", "COMPREHENSIVE", "OPS_SPECIALIST", "DEPT_MANAGER", "ACCOUNTANT", "DIRECTOR_ASSISTANT", "DEPUTY_DIRECTOR", "DIRECTOR"];
   if ((known as string[]).includes(code)) {
     return roleLabel(code as RoleCode);
   }

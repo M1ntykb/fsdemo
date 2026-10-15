@@ -4,8 +4,11 @@ import com.fsdemo.common.ConflictException;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fsdemo.common.TextEncodingRepair;
+import com.fsdemo.audit.OperLogService;
 import com.fsdemo.auth.LoginUser;
 import com.fsdemo.common.ForbiddenException;
+import com.fsdemo.period.PeriodStatusService;
 import com.fsdemo.system.SysDept;
 import com.fsdemo.system.SysDeptMapper;
 import com.fsdemo.trail.TrailService;
@@ -39,6 +42,8 @@ public class SheetService {
     private final FsMeasureLineMapper measureLineMapper;
     private final SysDeptMapper orgMapper;
     private final TrailService trailService;
+    private final PeriodStatusService periodStatusService;
+    private final OperLogService operLogService;
     private final ObjectMapper objectMapper;
 
     @Transactional
@@ -47,13 +52,36 @@ public class SheetService {
         assertCanRead(user, orgId, kind);
         FsSheet sheet = find(period[0], period[1], orgId, kind);
         if (sheet == null) {
-            sheet = createEmpty(period[0], period[1], orgId, kind, user);
+            boolean monthly = !KIND_PROJECT.equals(kind) && period[0] > 0;
+            if (monthly && !periodStatusService.isEditable(period[0], period[1], orgId)) {
+                sheet = new FsSheet();
+                sheet.setPeriodYear(period[0]);
+                sheet.setPeriodMonth(period[1]);
+                sheet.setOrgId(orgId);
+                sheet.setKind(kind);
+                sheet.setDataJson(writeJson(payload(List.of(), List.of())));
+            } else {
+                sheet = createEmpty(period[0], period[1], orgId, kind, user);
+            }
+        }
+        if (KIND_PROJECT.equals(kind) || KIND_DETAIL.equals(kind)) {
+            sheet = stripSampleRows(sheet);
+            ensureProjectNumbers(orgId);
+            if (KIND_PROJECT.equals(kind)) {
+                FsSheet numbered = find(PROJECT_YEAR, PROJECT_MONTH, orgId, KIND_PROJECT);
+                if (numbered != null) {
+                    sheet = numbered;
+                }
+            }
         }
         if (KIND_DETAIL.equals(kind)) {
             ensureProjectCatalog(orgId, user);
-            sheet = find(period[0], period[1], orgId, kind);
-            List<Map<String, Object>> linked = overlayOnly(orgId, readRows(sheet));
+            FsSheet stored = find(period[0], period[1], orgId, kind);
+            if (stored != null) {
+                sheet = stored;
+            }
             if (sheet != null) {
+                List<Map<String, Object>> linked = overlayOnly(orgId, withoutSampleRows(readRows(sheet)));
                 sheet.setDataJson(writeJson(payload(linked, readExtraColumns(sheet))));
             }
         }
@@ -93,7 +121,12 @@ public class SheetService {
                 incomingExtra != null ? incomingExtra : readExtraColumns(existing));
         List<Map<String, Object>> rows;
         if (KIND_SUMMARY.equals(kind)) {
-            rows = rebuildSummary(year, month, extraColumns, firstNonEmpty(incomingRows, readRows(existing)));
+            List<Map<String, Object>> source = firstNonEmpty(incomingRows, readRows(existing));
+            if (hasSummaryUnits(source)) {
+                rows = recalculateSummaryRows(source);
+            } else {
+                rows = rebuildSummary(year, month, extraColumns, source);
+            }
         } else {
             rows = calculateRows(kind, incomingRows == null ? List.of() : incomingRows, extraColumns);
         }
@@ -114,6 +147,9 @@ public class SheetService {
         for (FsSheet src : sources) {
             FsSheet exists = find(year, month, src.getOrgId(), src.getKind());
             if (exists != null || KIND_PROJECT.equals(src.getKind())) {
+                continue;
+            }
+            if (!periodStatusService.isEditable(year, month, src.getOrgId())) {
                 continue;
             }
             FsSheet copy = new FsSheet();
@@ -138,6 +174,7 @@ public class SheetService {
             throw new IllegalArgumentException("项目信息台账不按月导入，请直接在项目信息子表中改");
         }
         assertCanWrite(user, orgId, kind);
+        assertPeriodWritable(year, month, orgId, kind);
         int[] prev = previousPeriod(year, month);
         FsSheet src = find(prev[0], prev[1], orgId, kind);
         if (src == null) {
@@ -216,15 +253,17 @@ public class SheetService {
         return new ArrayList<>(byPeriod.values());
     }
 
-    public Map<String, Object> previewArchive(LoginUser user, int year, int month, java.io.InputStream in) {
+    public Map<String, Object> previewArchive(LoginUser user, int year, int month, java.io.InputStream in, String filename) {
         assertPeriod(year, month);
         List<XlsxDetailParser.ParsedSheet> parsed = readWorkbook(in);
         List<SysDept> fillable = fillableOrgs();
+        SysDept fileOrg = fileOrg(filename, fillable);
+        XlsxDetailParser.ParsedSheet primary = primaryAssessment(parsed, fillable);
         List<Map<String, Object>> sheets = new ArrayList<>();
         int matched = 0;
         int matchedRows = 0;
         for (XlsxDetailParser.ParsedSheet sheet : parsed) {
-            Map<String, Object> item = describeArchiveSheet(user, year, month, fillable, sheet);
+            Map<String, Object> item = describeArchiveSheet(user, year, month, fillable, sheet, fileOrg, primary);
             sheets.add(item);
             if ("MATCHED".equals(item.get("status"))) {
                 matched++;
@@ -241,15 +280,17 @@ public class SheetService {
     }
 
     @Transactional
-    public Map<String, Object> importArchive(LoginUser user, int year, int month, java.io.InputStream in) {
+    public Map<String, Object> importArchive(LoginUser user, int year, int month, java.io.InputStream in, String filename) {
         assertPeriod(year, month);
         List<XlsxDetailParser.ParsedSheet> parsed = readWorkbook(in);
         List<SysDept> fillable = fillableOrgs();
+        SysDept fileOrg = fileOrg(filename, fillable);
+        XlsxDetailParser.ParsedSheet primary = primaryAssessment(parsed, fillable);
         List<Map<String, Object>> sheets = new ArrayList<>();
         int imported = 0;
         int importedRows = 0;
         for (XlsxDetailParser.ParsedSheet sheet : parsed) {
-            Map<String, Object> item = describeArchiveSheet(user, year, month, fillable, sheet);
+            Map<String, Object> item = describeArchiveSheet(user, year, month, fillable, sheet, fileOrg, primary);
             if ("MATCHED".equals(item.get("status"))) {
                 Long orgId = ((Number) item.get("orgId")).longValue();
                 persist(user, year, month, orgId, KIND_DETAIL, sheet.rows(), null, "ARCHIVE_IMPORT");
@@ -298,12 +339,50 @@ public class SheetService {
         }
     }
 
+    private static SysDept fileOrg(String filename, List<SysDept> fillable) {
+        String stem = filename == null ? "" : filename;
+        int slash = Math.max(stem.lastIndexOf('/'), stem.lastIndexOf('\\'));
+        if (slash >= 0) {
+            stem = stem.substring(slash + 1);
+        }
+        int dot = stem.lastIndexOf('.');
+        if (dot > 0) {
+            stem = stem.substring(0, dot);
+        }
+        String normalized = XlsxOrgNameNormalizer.normalize(stem);
+        return XlsxOrgMatcher.match(normalized, normalized, fillable);
+    }
+
+    private static XlsxDetailParser.ParsedSheet primaryAssessment(
+            List<XlsxDetailParser.ParsedSheet> parsed,
+            List<SysDept> fillable
+    ) {
+        XlsxDetailParser.ParsedSheet best = null;
+        for (XlsxDetailParser.ParsedSheet sheet : parsed) {
+            if (sheet.skipped() || sheet.rows() == null || sheet.rows().isEmpty()) {
+                continue;
+            }
+            if (XlsxOrgMatcher.match(sheet.sheetName(), sheet.resolvedName(), fillable) != null) {
+                continue;
+            }
+            if (!XlsxDetailParser.isPrimaryAssessmentSheet(sheet.sheetName())) {
+                continue;
+            }
+            if (best == null || sheet.rows().size() > best.rows().size()) {
+                best = sheet;
+            }
+        }
+        return best;
+    }
+
     private Map<String, Object> describeArchiveSheet(
             LoginUser user,
             int year,
             int month,
             List<SysDept> fillable,
-            XlsxDetailParser.ParsedSheet sheet
+            XlsxDetailParser.ParsedSheet sheet,
+            SysDept fileOrg,
+            XlsxDetailParser.ParsedSheet primary
     ) {
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("sheetName", sheet.sheetName());
@@ -318,6 +397,14 @@ public class SheetService {
             return item;
         }
         SysDept org = XlsxOrgMatcher.match(sheet.sheetName(), sheet.resolvedName(), fillable);
+        if (org == null && fileOrg != null && sheet == primary) {
+            org = fileOrg;
+        }
+        if (org == null && fileOrg != null && primary != null) {
+            item.put("status", "SKIPPED");
+            item.put("reason", "附表未导入，已采用该单位考核表");
+            return item;
+        }
         if (org == null) {
             item.put("status", "UNMATCHED");
             item.put("reason", "未匹配到填报单位");
@@ -378,6 +465,7 @@ public class SheetService {
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysDept>()
                         .eq(SysDept::getFillable, 1)
                         .orderByAsc(SysDept::getOrderNum));
+        Map<Long, Map<String, Object>> periods = periodStatusService.describeMonth(year, month);
         List<Map<String, Object>> list = new ArrayList<>();
         for (SysDept org : orgs) {
             if (!user.isFullAccess() && !org.getDeptId().equals(user.getOrgId())) {
@@ -392,6 +480,12 @@ public class SheetService {
             item.put("exists", sheet != null);
             item.put("updatedAt", sheet == null ? null : sheet.getUpdatedAt());
             item.put("rowCount", sheet == null ? 0 : countDataRows(readRows(sheet)));
+            Map<String, Object> period = periods.get(org.getDeptId());
+            if (period == null) {
+                period = periodStatusService.describe(year, month, org.getDeptId());
+            }
+            item.put("periodStatus", period.get("status"));
+            item.put("periodHint", period.get("hint"));
             list.add(item);
         }
         return list;
@@ -408,6 +502,7 @@ public class SheetService {
             String action
     ) {
         assertCanWrite(user, orgId, kind);
+        assertPeriodWritable(year, month, orgId, kind);
         FsSheet current = find(year, month, orgId, kind);
         List<Map<String, Object>> cleanExtra = extraColumns == null
                 ? readExtraColumns(current)
@@ -417,9 +512,12 @@ public class SheetService {
             incoming = overlayOnly(orgId, incoming);
         }
         List<Map<String, Object>> calculated = calculateRows(kind, incoming, cleanExtra);
+        if (KIND_PROJECT.equals(kind)) {
+            ProjectNumbers.fill(calculated, firstDetailYears(orgId), ProjectNumbers.clockYear());
+        }
         if (KIND_DETAIL.equals(kind)) {
             if (!"ARCHIVE_IMPORT".equals(action)) {
-                upsertProjectsFromDetail(orgId, user, calculated);
+                upsertProjectsFromDetail(orgId, user, calculated, year);
             }
             for (Map<String, Object> row : calculated) {
                 if (MeasureFormulas.isDataRow(row) && !"TOTAL".equals(row.get("kind")) && blankText(row.get("projectId"))) {
@@ -451,6 +549,9 @@ public class SheetService {
             detail = detail + " changed=" + String.join(",", diffs);
         }
         trailService.record(user, action, year, month, orgId, targetLabel(kind, orgId), detail, "SUCCESS");
+        if (!KIND_PROJECT.equals(kind)) {
+            operLogService.record(user, operAction(action), targetLabel(kind, orgId), year, month, orgId, operSummary(action, kind));
+        }
         if (KIND_SUMMARY.equals(kind) && "SAVE".equals(action) && !diffs.isEmpty()) {
             trailService.record(user, "ADJUST", year, month, orgId, "汇总调差", String.join(",", diffs), "SUCCESS");
         }
@@ -514,6 +615,35 @@ public class SheetService {
         total.put("id", "total");
         total.put("partyA", "合计");
         out.add(total);
+        return out;
+    }
+
+    private static boolean hasSummaryUnits(List<Map<String, Object>> rows) {
+        if (rows == null) {
+            return false;
+        }
+        for (Map<String, Object> row : rows) {
+            Object name = row.get("partyA");
+            if (name != null && !String.valueOf(name).isBlank()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 汇总已有各单位行时，只按口诀重算本行，不用明细覆盖已导入的总表。 */
+    private static List<Map<String, Object>> recalculateSummaryRows(List<Map<String, Object>> source) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> row : source) {
+            Map<String, Object> calculated = MeasureFormulas.applyRow(row);
+            calculated.put("partyA", row.get("partyA"));
+            calculated.put("kind", row.get("kind"));
+            calculated.put("id", row.get("id"));
+            calculated.put("orgId", row.get("orgId"));
+            calculated.put("seq", row.get("seq"));
+            calculated.put("settleStatus", row.get("settleStatus"));
+            out.add(calculated);
+        }
         return out;
     }
 
@@ -616,7 +746,7 @@ public class SheetService {
         if (KIND_SUMMARY.equals(kind)) {
             rows = rebuildSummary(year, month);
         } else if (KIND_PROJECT.equals(kind)) {
-            rows = ProjectContracts.fictionalCatalog();
+            rows = List.of();
         } else {
             rows = detailFromProjects(projectRows(ensureProjectCatalog(orgId, user)), List.of());
         }
@@ -670,7 +800,47 @@ public class SheetService {
         }
         view.put("rows", rows);
         view.put("extraColumns", readExtraColumns(sheet));
+        if (KIND_PROJECT.equals(sheet.getKind()) || sheet.getPeriodYear() == null || sheet.getPeriodYear() <= 0) {
+            view.put("periodStatus", idlePeriod());
+        } else {
+            view.put("periodStatus", periodStatusService.describe(sheet.getPeriodYear(), sheet.getPeriodMonth(), sheet.getOrgId()));
+        }
         return view;
+    }
+
+    private static Map<String, Object> idlePeriod() {
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("status", PeriodStatusService.DRAFT);
+        view.put("returned", false);
+        view.put("editable", true);
+        view.put("applies", false);
+        view.put("hint", "项目台账不按月锁定");
+        return view;
+    }
+
+    private void assertPeriodWritable(int year, int month, Long orgId, String kind) {
+        if (KIND_PROJECT.equals(kind) || year <= 0 || orgId == null) {
+            return;
+        }
+        periodStatusService.assertEditable(year, month, orgId);
+    }
+
+    private static String operAction(String action) {
+        if (action != null && action.contains("IMPORT")) {
+            return "IMPORT";
+        }
+        return "SAVE";
+    }
+
+    private static String operSummary(String action, String kind) {
+        String table = KIND_SUMMARY.equals(kind) ? "汇总" : "明细";
+        if (action != null && action.contains("IMPORT")) {
+            return "导入" + table;
+        }
+        if ("CALC".equals(action)) {
+            return "计算并保存" + table;
+        }
+        return "保存" + table;
     }
 
     private List<Map<String, Object>> readRows(FsSheet sheet) {
@@ -739,8 +909,9 @@ public class SheetService {
 
     private Map<String, Object> readPayload(FsSheet sheet) {
         try {
-            return objectMapper.readValue(sheet.getDataJson(), new TypeReference<>() {
+            Map<String, Object> payload = objectMapper.readValue(sheet.getDataJson(), new TypeReference<>() {
             });
+            return TextEncodingRepair.repairMap(payload);
         } catch (Exception ex) {
             throw new IllegalArgumentException("表格数据损坏");
         }
@@ -888,7 +1059,32 @@ public class SheetService {
         if (sheet == null) {
             sheet = createEmpty(PROJECT_YEAR, PROJECT_MONTH, orgId, KIND_PROJECT, user);
         }
+        return stripSampleRows(sheet);
+    }
+
+    private FsSheet stripSampleRows(FsSheet sheet) {
+        if (sheet == null || sheet.getId() == null) {
+            return sheet;
+        }
+        List<Map<String, Object>> rows = readRows(sheet);
+        List<Map<String, Object>> kept = withoutSampleRows(rows);
+        if (kept.size() == rows.size()) {
+            return sheet;
+        }
+        sheet.setDataJson(writeJson(payload(kept, readExtraColumns(sheet))));
+        sheet.setUpdatedAt(LocalDateTime.now());
+        sheetMapper.updateById(sheet);
         return sheet;
+    }
+
+    private static List<Map<String, Object>> withoutSampleRows(List<Map<String, Object>> rows) {
+        List<Map<String, Object>> kept = new ArrayList<>();
+        for (Map<String, Object> row : rows) {
+            if (!ProjectContracts.isSampleRow(row)) {
+                kept.add(row);
+            }
+        }
+        return kept;
     }
 
     private List<Map<String, Object>> projectRows(FsSheet catalog) {
@@ -898,6 +1094,7 @@ public class SheetService {
         return readRows(catalog).stream()
                 .filter(MeasureFormulas::isDataRow)
                 .filter(r -> !"TOTAL".equals(r.get("kind")))
+                .filter(r -> !ProjectContracts.isSampleRow(r))
                 .toList();
     }
 
@@ -913,6 +1110,7 @@ public class SheetService {
             item.put("id", row.get("id"));
             item.put("partyA", row.get("partyA"));
             item.put("projectName", row.get("projectName"));
+            item.put(ProjectNumbers.KEY, row.get(ProjectNumbers.KEY));
             item.putAll(ProjectContracts.copyFields(row));
             out.add(item);
         }
@@ -939,11 +1137,18 @@ public class SheetService {
         return out;
     }
 
-    private void persistProjectCatalog(Long orgId, List<Map<String, Object>> projects, List<Map<String, Object>> extra) {
+    private void persistProjectCatalog(
+            Long orgId,
+            List<Map<String, Object>> projects,
+            List<Map<String, Object>> extra,
+            int fallbackYear
+    ) {
         FsSheet sheet = find(PROJECT_YEAR, PROJECT_MONTH, orgId, KIND_PROJECT);
         if (sheet == null) {
             return;
         }
+        int year = fallbackYear > 0 ? fallbackYear : ProjectNumbers.clockYear();
+        ProjectNumbers.fill(projects, firstDetailYears(orgId), year);
         sheet.setDataJson(writeJson(payload(projects, extra == null ? List.of() : extra)));
         sheetMapper.updateById(sheet);
     }
@@ -976,7 +1181,7 @@ public class SheetService {
         return calculateRows(KIND_DETAIL, data, List.of());
     }
 
-    private void upsertProjectsFromDetail(Long orgId, LoginUser user, List<Map<String, Object>> detailRows) {
+    private void upsertProjectsFromDetail(Long orgId, LoginUser user, List<Map<String, Object>> detailRows, int periodYear) {
         FsSheet catalog = ensureProjectCatalog(orgId, user);
         List<Map<String, Object>> projects = new ArrayList<>(projectRows(catalog));
         Map<String, Map<String, Object>> byId = new LinkedHashMap<>();
@@ -986,7 +1191,7 @@ public class SheetService {
             }
         }
         for (Map<String, Object> row : detailRows) {
-            if (!MeasureFormulas.isDataRow(row) || "TOTAL".equals(row.get("kind"))) {
+            if (!MeasureFormulas.isDataRow(row) || "TOTAL".equals(row.get("kind")) || ProjectContracts.isSampleRow(row)) {
                 continue;
             }
             String id = blankText(row.get("projectId"))
@@ -996,13 +1201,60 @@ public class SheetService {
             project.put("id", id);
             project.put("kind", "DATA");
             project.putAll(ProjectContracts.copyFields(row));
+            if (blankText(project.get(ProjectNumbers.KEY)) && !blankText(row.get(ProjectNumbers.KEY))) {
+                project.put(ProjectNumbers.KEY, String.valueOf(row.get(ProjectNumbers.KEY)).trim());
+            }
             if (!byId.containsKey(id)) {
                 project.put("seq", projects.size() + 1);
                 projects.add(project);
                 byId.put(id, project);
             }
         }
-        persistProjectCatalog(orgId, projects, readExtraColumns(catalog));
+        persistProjectCatalog(orgId, projects, readExtraColumns(catalog), periodYear);
+    }
+
+    /** 项目信息里还没有编号的行，按经营单位和年度补上，并写回台账。 */
+    private void ensureProjectNumbers(Long orgId) {
+        if (orgId == null) {
+            return;
+        }
+        FsSheet catalog = find(PROJECT_YEAR, PROJECT_MONTH, orgId, KIND_PROJECT);
+        if (catalog == null) {
+            return;
+        }
+        List<Map<String, Object>> rows = readRows(catalog);
+        if (!ProjectNumbers.missing(rows)) {
+            return;
+        }
+        boolean changed = ProjectNumbers.fill(rows, firstDetailYears(orgId), ProjectNumbers.clockYear());
+        if (!changed) {
+            return;
+        }
+        catalog.setDataJson(writeJson(payload(rows, readExtraColumns(catalog))));
+        catalog.setUpdatedAt(LocalDateTime.now());
+        sheetMapper.updateById(catalog);
+    }
+
+    private Map<String, Integer> firstDetailYears(Long orgId) {
+        Map<String, Integer> years = new LinkedHashMap<>();
+        List<FsSheet> sheets = sheetMapper.selectList(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<FsSheet>()
+                        .eq(FsSheet::getOrgId, orgId)
+                        .eq(FsSheet::getKind, KIND_DETAIL));
+        for (FsSheet sheet : sheets) {
+            Integer periodYear = sheet.getPeriodYear();
+            if (periodYear == null || periodYear < 1900 || periodYear > 2100) {
+                continue;
+            }
+            for (Map<String, Object> row : readRows(sheet)) {
+                String id = blankText(row.get("projectId")) ? text(row.get("id")) : text(row.get("projectId"));
+                if (blankText(id)) {
+                    continue;
+                }
+                years.merge(id, periodYear, Math::min);
+            }
+        }
+        return years;
     }
 
     /** Same org + year + month sheet: one DATA row per projectId (6A). */

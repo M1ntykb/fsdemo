@@ -25,20 +25,23 @@ public final class XlsxDetailParser {
     private static final int HEADER_SCAN_ROWS = 20;
     private static final Map<String, String> HEADERS = new LinkedHashMap<>();
     private static final Set<String> SKIP_TITLES = Set.of(
-            "序号", "合同情况", "小计", "已结算", "未结算情况", "未结算收入", "未结算收入小计",
-            "未结算应收账款", "未结转成本", "未结转成本小计", "未结转成本率", "期末应收款项",
+            "序号", "合同情况", "小计", "已结算", "未结算情况", "未结算收入小计",
+            "未结算应收账款", "未结转成本小计", "未结转成本率", "期末应收款项",
             "到期应收账龄", "预警30个月即2.5年", "落实情况", "主管领导", "完工时间", "计划工作"
     );
     private static final Set<String> NUMERIC_KEYS = Set.of(
             "contractAmt", "completedOutput", "priorSettled", "outputVat",
             "settlePrior", "settleCurrent", "currentVat", "profit", "arPart",
             "prepay", "constSite", "prepaid", "revolving", "offBookPay", "estCost",
-            "yearOutput", "arDue", "arUndue", "planCollect"
+            "yearOutput", "arDue", "arUndue", "planCollect",
+            "unsettledIncome", "costUntransferred"
     );
 
     static {
         HEADERS.put("甲方名称", "partyA");
         HEADERS.put("工程名称", "projectName");
+        HEADERS.put("项目名称", "projectName");
+        HEADERS.put("项目编号", "projectNo");
         HEADERS.put("合同签订时间", "signDate");
         HEADERS.put("工期及起止时间", "duration");
         HEADERS.put("项目进度", "progress");
@@ -74,7 +77,9 @@ public final class XlsxDetailParser {
     public static final Map<String, String> SHEET_ALIAS = Map.ofEntries(
             Map.entry("广州", "广东"),
             Map.entry("岩土", "岩土施工"),
-            Map.entry("云南", "地下水治理（云南）"),
+            Map.entry("云南", "地下水治理"),
+            Map.entry("地下水治理（云南）", "地下水治理"),
+            Map.entry("地下水资源（水文）", "地下水资源"),
             Map.entry("实验室", "土工实验室"),
             Map.entry("院部", "院部工程"),
             Map.entry("天津华勘", "华勘岩土"),
@@ -83,7 +88,6 @@ public final class XlsxDetailParser {
             Map.entry("勘察", "勘察公司"),
             Map.entry("勘察一", "勘察一公司"),
             Map.entry("勘察二", "勘察二公司"),
-            Map.entry("地下水资源", "地下水资源（水文）"),
             Map.entry("地勘", "地勘公司"),
             Map.entry("环境", "环境公司"),
             Map.entry("环境一", "环境工程一公司"),
@@ -190,7 +194,7 @@ public final class XlsxDetailParser {
         }
         int headerRow = findHeader(sheet, fmt);
         if (headerRow < 0) {
-            return new ParsedSheet(sheetName, resolved, List.of(), "未找到含「甲方名称」的表头，请使用系统模板或测算表明细表");
+            return new ParsedSheet(sheetName, resolved, List.of(), "不是明细表或考核表，已跳过");
         }
         Map<Integer, String> colKeys = mapColumns(sheet, headerRow, fmt);
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -210,7 +214,16 @@ public final class XlsxDetailParser {
             if (skipDataRow(row)) {
                 continue;
             }
-            rows.add(MeasureFormulas.applyRow(row));
+            Object assessedUnsettled = row.get("unsettledIncome");
+            Object assessedCost = row.get("costUntransferred");
+            Map<String, Object> calculated = MeasureFormulas.applyRow(row);
+            if (assessedUnsettled != null) {
+                calculated.put("unsettledIncome", assessedUnsettled);
+            }
+            if (assessedCost != null) {
+                calculated.put("costUntransferred", assessedCost);
+            }
+            rows.add(calculated);
         }
         return new ParsedSheet(sheetName, resolved, rows, null);
     }
@@ -220,7 +233,22 @@ public final class XlsxDetailParser {
         return name.startsWith("封皮")
                 || name.startsWith("封面")
                 || name.startsWith("汇总")
-                || name.contains("月报");
+                || name.contains("月报")
+                || name.contains("填表说明")
+                || name.equals("说明")
+                || name.contains("目录");
+    }
+
+    /** 经营单位考核簿里，优先用名称含「考核表」且不是总表、说明、调整的那一张。 */
+    public static boolean isPrimaryAssessmentSheet(String sheetName) {
+        if (sheetName == null) {
+            return false;
+        }
+        String name = sheetName.trim();
+        return name.contains("考核表")
+                && !name.contains("总表")
+                && !name.contains("说明")
+                && !name.contains("调整");
     }
 
     private static Map<Integer, String> mapColumns(Sheet sheet, int headerRow, DataFormatter fmt) {
@@ -245,7 +273,7 @@ public final class XlsxDetailParser {
                 if (title.isEmpty() || SKIP_TITLES.contains(title)) {
                     continue;
                 }
-                String mapped = HEADERS.get(title);
+                String mapped = mapTitle(title);
                 if (mapped != null) {
                     key = mapped;
                     break;
@@ -258,21 +286,84 @@ public final class XlsxDetailParser {
         return colKeys;
     }
 
+    private static String mapTitle(String title) {
+        String exact = HEADERS.get(title);
+        if (exact != null) {
+            return exact;
+        }
+        if (title.startsWith("总收入") || title.startsWith("总产值")) {
+            return "yearOutput";
+        }
+        if (title.startsWith("结算收入")) {
+            return "settleCurrent";
+        }
+        if (title.startsWith("销项税")) {
+            return "currentVat";
+        }
+        if (title.startsWith("未结算收入") && !title.contains("小计")) {
+            return "unsettledIncome";
+        }
+        if (title.startsWith("未结转成本") && !title.contains("率") && !title.contains("小计")) {
+            return "costUntransferred";
+        }
+        if ("账面利润".equals(title)) {
+            return "profit";
+        }
+        return null;
+    }
+
     private static int findHeader(Sheet sheet, DataFormatter fmt) {
         int last = Math.min(sheet.getLastRowNum(), HEADER_SCAN_ROWS);
         for (int r = 0; r <= last; r++) {
+            if (rowHasIdentity(sheet, r, fmt) && rowHasMeasure(sheet, r, fmt)) {
+                return r;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean rowHasIdentity(Sheet sheet, int rowIndex, DataFormatter fmt) {
+        return rowContains(sheet, rowIndex, rowIndex, fmt, "甲方名称", "工程名称", "项目名称");
+    }
+
+    private static boolean rowHasMeasure(Sheet sheet, int rowIndex, DataFormatter fmt) {
+        int last = Math.min(sheet.getLastRowNum(), rowIndex + 2);
+        for (int r = rowIndex; r <= last; r++) {
             Row row = sheet.getRow(r);
             if (row == null) {
                 continue;
             }
             int lastCell = Math.min(Math.max(row.getLastCellNum(), 0), MAX_COLS);
             for (int c = 0; c < lastCell; c++) {
-                if ("甲方名称".equals(normalizeTitle(text(row.getCell(c), fmt)))) {
-                    return r;
+                String title = normalizeTitle(text(row.getCell(c), fmt));
+                if (title.isEmpty() || SKIP_TITLES.contains(title)) {
+                    continue;
+                }
+                String mapped = mapTitle(title);
+                if (mapped != null && !"partyA".equals(mapped) && !"projectName".equals(mapped)) {
+                    return true;
                 }
             }
         }
-        return -1;
+        return false;
+    }
+
+    private static boolean rowContains(Sheet sheet, int from, int to, DataFormatter fmt, String... titles) {
+        Set<String> wanted = Set.of(titles);
+        int last = Math.min(sheet.getLastRowNum(), to);
+        for (int r = from; r <= last; r++) {
+            Row row = sheet.getRow(r);
+            if (row == null) {
+                continue;
+            }
+            int lastCell = Math.min(Math.max(row.getLastCellNum(), 0), MAX_COLS);
+            for (int c = 0; c < lastCell; c++) {
+                if (wanted.contains(normalizeTitle(text(row.getCell(c), fmt)))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static String text(Cell cell, DataFormatter fmt) {
@@ -288,7 +379,7 @@ public final class XlsxDetailParser {
         }
         if (NUMERIC_KEYS.contains(key)) {
             try {
-                return Double.parseDouble(raw.replace(",", ""));
+                return new java.math.BigDecimal(raw.replace(",", "")).setScale(2, java.math.RoundingMode.HALF_UP);
             } catch (NumberFormatException ex) {
                 return null;
             }
@@ -302,10 +393,14 @@ public final class XlsxDetailParser {
         if (partyA.isBlank() && projectName.isBlank()) {
             return true;
         }
-        if (partyA.contains("小计") || partyA.contains("合计") || partyA.contains("总计")) {
+        if (isTotalLabel(partyA) || isTotalLabel(projectName)) {
             return true;
         }
         return partyA.matches("\\d{4}年.*") && projectName.isBlank();
+    }
+
+    private static boolean isTotalLabel(String text) {
+        return text.contains("小计") || text.contains("合计") || text.contains("总计");
     }
 
     private static String textValue(Object value) {

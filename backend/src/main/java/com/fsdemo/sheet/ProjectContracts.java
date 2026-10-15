@@ -40,6 +40,10 @@ public final class ProjectContracts {
         if (id != null) {
             target.put("projectId", String.valueOf(id));
         }
+        Object projectNo = project.get(ProjectNumbers.KEY);
+        if (projectNo != null && !String.valueOf(projectNo).isBlank()) {
+            target.put(ProjectNumbers.KEY, String.valueOf(projectNo).trim());
+        }
     }
 
     public static Map<String, Object> sample(int seq, String partyA, String projectName, String signDate,
@@ -61,6 +65,24 @@ public final class ProjectContracts {
         row.put("outputVat", outputVat);
         row.put("settleStatus", settleStatus);
         return row;
+    }
+
+    /** 启动时塞进各单位台账的样例行。真实项目不要用这些名称。 */
+    public static boolean isSampleRow(Map<String, Object> row) {
+        if (row == null) {
+            return false;
+        }
+        String name = text(row.get("projectName"));
+        String party = text(row.get("partyA"));
+        String contractNo = text(row.get("contractNo"));
+        return name.contains("虚构")
+                || contractNo.startsWith("YF-DEMO")
+                || "示例委托单位甲".equals(party)
+                || "示例市政委托乙".equals(party);
+    }
+
+    private static String text(Object value) {
+        return value == null ? "" : String.valueOf(value).trim();
     }
 
     public static List<Map<String, Object>> fictionalCatalog() {

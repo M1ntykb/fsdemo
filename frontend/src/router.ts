@@ -33,7 +33,7 @@ function collectPaths(menus: RouterVo[], parent = ""): Set<string> {
     }
   }
   set.add("/");
-  set.add("/workbench");
+  set.add("/month/workbench");
   return set;
 }
 
@@ -73,7 +73,7 @@ router.beforeEach(async (to) => {
   if (token && menusLoaded() && to.path !== "/login" && !to.path.startsWith("/prototypes/")) {
     const allowed = collectPaths(readCachedMenus());
     if (!allowed.has(to.path) && !allowed.has(to.path.replace(/\/$/, ""))) {
-      const fallback = firstLeafPath(readCachedMenus()) || "/workbench";
+      const fallback = firstLeafPath(readCachedMenus()) || "/month/workbench";
       if (to.path !== fallback) return fallback;
     }
   }

@@ -124,15 +124,22 @@ public final class MeasureFormulas {
             return BigDecimal.ZERO;
         }
         if (v instanceof BigDecimal bd) {
-            return bd;
+            return money(bd);
         }
         if (v instanceof Number n) {
-            return BigDecimal.valueOf(n.doubleValue());
+            return money(new BigDecimal(n.toString()));
         }
         try {
-            return new BigDecimal(String.valueOf(v).trim());
+            return money(new BigDecimal(String.valueOf(v).trim().replace(",", "")));
         } catch (NumberFormatException ex) {
-            return BigDecimal.ZERO;
+            return BigDecimal.ZERO.setScale(2);
         }
+    }
+
+    static BigDecimal money(BigDecimal value) {
+        if (value == null) {
+            return BigDecimal.ZERO.setScale(2);
+        }
+        return value.setScale(2, RoundingMode.HALF_UP);
     }
 }

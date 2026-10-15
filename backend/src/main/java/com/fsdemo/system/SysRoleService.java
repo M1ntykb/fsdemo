@@ -73,7 +73,7 @@ public class SysRoleService {
     @Transactional
     public void remove(Long roleId) {
         authService.requireFullAccess();
-        if (roleId != null && roleId <= 5) {
+        if (roleId != null && roleId <= 9) {
             throw new IllegalArgumentException("预置角色不允许删除");
         }
         Long used = userRoleMapper.selectCount(new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getRoleId, roleId));
@@ -93,7 +93,7 @@ public class SysRoleService {
         try {
             RoleCode.valueOf(incoming.getRoleKey().trim());
         } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("权限字符须为出纳/会计/主任助理/副主任/主任对应编码");
+            throw new IllegalArgumentException("权限字符须为系统角色编码");
         }
         LambdaQueryWrapper<SysRole> q = new LambdaQueryWrapper<SysRole>().eq(SysRole::getRoleKey, incoming.getRoleKey().trim());
         if (excludeId != null) {
@@ -105,7 +105,8 @@ public class SysRoleService {
     }
 
     private static String normalizeScope(String roleKey, String dataScope) {
-        if ("CASHIER".equals(roleKey)) {
+        RoleCode code = RoleCode.valueOf(roleKey.trim());
+        if (code.isOrgScoped()) {
             return "3";
         }
         return dataScope == null || dataScope.isBlank() ? "1" : dataScope;

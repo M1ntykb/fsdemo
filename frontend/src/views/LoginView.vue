@@ -2,14 +2,17 @@
   <div class="login-page">
     <div class="login-layout">
       <section class="login-brand">
-        <span class="badge">五一七大队财务部</span>
-        <h1>未结算收入明细填报</h1>
-        <p>各子公司维护项目合同情况与月度测算明细，机关财务汇总审核。内部测算台账，单位：万元。</p>
+        <span class="badge">机关财务 · 经营单位</span>
+        <h1>项目台账管理<span>与绩效考核系统</span></h1>
+        <ul class="login-points">
+          <li>维护各经营单位的项目台账，月度明细按月归档。</li>
+          <li>年度考核取该单位 12 月已归档明细。金额单位：万元。</li>
+        </ul>
       </section>
       <section class="login-form">
         <h2>欢迎登录</h2>
-        <p class="sub">请使用本单位账号进入填报工作台</p>
-        <el-form @submit.prevent="onSubmit">
+        <p class="sub">请使用本单位账号登录</p>
+        <el-form label-position="top" @submit.prevent="onSubmit">
           <el-form-item label="账号">
             <el-input v-model="username" autocomplete="username" placeholder="请输入账号" />
           </el-form-item>

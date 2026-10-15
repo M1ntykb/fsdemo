@@ -139,7 +139,7 @@ export async function setupDynamicRoutes(router: Router): Promise<RouterVo[]> {
     router.addRoute({
       path: "/",
       name: "RootRedirect",
-      redirect: first || "/workbench",
+      redirect: first || "/month/workbench",
     });
     dynamicNames.push("RootRedirect");
   }

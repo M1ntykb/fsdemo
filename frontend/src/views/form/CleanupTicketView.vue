@@ -3,7 +3,6 @@
     <div class="meta print-hide">
       <el-date-picker v-model="yearText" type="year" format="YYYY年" value-format="YYYY" @change="reloadSheet" />
       <span class="unit">{{ schema?.unit || "单位：万元" }}</span>
-      <span class="catalog-hint">只改一年变动很少的字段：年初四档账龄、形成原因、清理方案、责任部门/人、风险等级。月度清理金额请到「收入清理」。</span>
     </div>
     <div class="toolbar print-hide">
       <div class="tool-group">
@@ -27,7 +26,7 @@
         />
       </aside>
       <main class="main">
-        <div class="sheet-title">{{ title }}</div>
+        <div class="sheet-title screen-hide">{{ title }}</div>
         <div class="project-catalog">
           <aside class="project-index" aria-label="项目列表">
             <div class="index-head">项目列表</div>
@@ -101,7 +100,7 @@
               </div>
             </section>
           </div>
-          <p v-else class="catalog-hint" style="padding: 24px">左侧选择一个项目后填写工单字段。</p>
+          <p v-else class="catalog-hint sheet-empty">左侧选择一个项目后填写工单字段。</p>
         </div>
       </main>
     </div>

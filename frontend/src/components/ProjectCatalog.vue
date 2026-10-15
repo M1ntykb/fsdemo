@@ -10,7 +10,7 @@
         :class="{ on: item.index === selectedIndex }"
         @click="emit('update:selectedIndex', item.index)"
       >
-        <span class="idx">{{ item.seq }}</span>
+        <span class="idx">{{ item.no || item.seq }}</span>
         <span class="name">{{ item.title }}</span>
         <span class="sub">{{ item.sub }}</span>
       </button>
@@ -25,47 +25,29 @@
         <p class="org-line">主管单位：{{ orgName }}</p>
       </header>
 
-      <section class="proj-block" aria-labelledby="proj-identity">
-        <h4 id="proj-identity">合同信息</h4>
+      <section class="proj-block" aria-labelledby="proj-basic">
+        <h4 id="proj-basic">项目基本信息</h4>
         <div class="proj-grid">
+          <label class="proj-field">项目编号
+            <el-input :model-value="text('projectNo')" :disabled="readonly" placeholder="按年度自动生成" @update:model-value="onText('projectNo', $event)" />
+          </label>
           <label class="proj-field">甲方名称
             <el-input :model-value="text('partyA')" :disabled="readonly" @update:model-value="onText('partyA', $event)" />
-          </label>
-          <label class="proj-field">合同编号
-            <el-input :model-value="text('contractNo')" :disabled="readonly" @update:model-value="onText('contractNo', $event)" />
-          </label>
-          <label class="proj-field">合同额(*决算价款)
-            <el-input :model-value="num('contractAmt')" :disabled="readonly" type="number" @update:model-value="onNum('contractAmt', $event)" />
-          </label>
-          <label class="proj-field">单位性质
-            <el-select :model-value="text('orgNature')" :disabled="readonly" clearable placeholder="请选择" @change="onChoice('orgNature', $event)">
-              <el-option v-for="opt in orgNatureOptions" :key="opt" :label="opt" :value="opt" />
-            </el-select>
           </label>
           <label class="proj-field">项目性质
             <el-select :model-value="text('projectNature')" :disabled="readonly" clearable placeholder="请选择" @change="onChoice('projectNature', $event)">
               <el-option v-for="opt in projectNatureOptions" :key="opt" :label="opt" :value="opt" />
             </el-select>
           </label>
-          <label class="proj-field">项目所在区域
-            <el-input :model-value="text('projectRegion')" :disabled="readonly" @update:model-value="onText('projectRegion', $event)" />
-          </label>
-          <label class="proj-field">合同约定工期
-            <el-input :model-value="text('duration')" :disabled="readonly" @update:model-value="onText('duration', $event)" />
-          </label>
           <label class="proj-field">工程进度
             <el-select :model-value="text('progress')" :disabled="readonly" clearable placeholder="请选择" @change="onChoice('progress', $event)">
               <el-option v-for="opt in progressOptions" :key="opt" :label="opt" :value="opt" />
             </el-select>
           </label>
-          <label class="proj-field">完工时间
-            <el-date-picker :model-value="text('completeDate')" :disabled="readonly" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" @update:model-value="onChoice('completeDate', $event)" />
-          </label>
-          <label class="proj-field">所属行业
-            <el-input :model-value="text('industry')" :disabled="readonly" @update:model-value="onText('industry', $event)" />
-          </label>
-          <label class="proj-field">合同签订时间
-            <el-date-picker :model-value="text('signDate')" :disabled="readonly" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" @update:model-value="onChoice('signDate', $event)" />
+          <label class="proj-field">是否封账
+            <el-select :model-value="text('accountClosed')" :disabled="readonly" clearable placeholder="请选择" @change="onChoice('accountClosed', $event)">
+              <el-option v-for="opt in yesNoOptions" :key="opt" :label="opt" :value="opt" />
+            </el-select>
           </label>
         </div>
       </section>
@@ -265,7 +247,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { ExtraColumn, SheetRow } from "../types";
-import { AR_AGE_OPTIONS, ORG_NATURE_OPTIONS, PROGRESS_OPTIONS, PROJECT_NATURE_OPTIONS } from "../sheetColumns";
+import { AR_AGE_OPTIONS, PROGRESS_OPTIONS, PROJECT_NATURE_OPTIONS, YES_NO_OPTIONS } from "../sheetColumns";
 
 const props = defineProps<{
   rows: SheetRow[];
@@ -280,9 +262,9 @@ const emit = defineEmits<{
   (e: "update:selectedIndex", index: number): void;
 }>();
 
-const orgNatureOptions = ORG_NATURE_OPTIONS;
 const projectNatureOptions = PROJECT_NATURE_OPTIONS;
 const progressOptions = PROGRESS_OPTIONS;
+const yesNoOptions = YES_NO_OPTIONS;
 const arAgeOptions = AR_AGE_OPTIONS;
 
 const listed = computed(() =>
@@ -293,6 +275,7 @@ const listed = computed(() =>
       id: String(item.row.id ?? item.index),
       index: item.index,
       seq: item.row.seq ?? item.index + 1,
+      no: String(item.row.projectNo ?? "").trim(),
       title: String(item.row.projectName ?? "").trim() || "未命名项目",
       sub: String(item.row.partyA ?? "").trim() || "未填甲方",
     })),

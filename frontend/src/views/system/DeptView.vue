@@ -21,7 +21,7 @@
       <el-button v-hasPermi="['system:dept:add']" type="primary" @click="openAdd(0)">新增</el-button>
     </div>
     <div class="sys-table-card">
-      <el-table v-loading="loading" :data="rows" row-key="deptId" default-expand-all empty-text="暂无部门">
+      <el-table v-loading="loading" :data="rows" row-key="deptId" default-expand-all height="100%" empty-text="暂无部门">
         <el-table-column prop="deptName" label="部门名称" min-width="220" />
         <el-table-column prop="deptCategory" label="类别" width="100" />
         <el-table-column prop="orderNum" label="排序" width="80" />
@@ -38,13 +38,13 @@
           <template #default="{ row }">
             <div class="table-row-actions">
               <el-tooltip content="修改">
-                <el-button v-hasPermi="['system:dept:edit']" link type="primary" :icon="Edit" @click="openEdit(row)" />
+                <el-button v-hasPermi="['system:dept:edit']" link type="primary" :icon="Edit" aria-label="修改" @click="openEdit(row)" />
               </el-tooltip>
               <el-tooltip content="新增下级">
-                <el-button v-hasPermi="['system:dept:add']" link type="primary" :icon="Plus" @click="openAdd(row.deptId as number)" />
+                <el-button v-hasPermi="['system:dept:add']" link type="primary" :icon="Plus" aria-label="新增下级" @click="openAdd(row.deptId as number)" />
               </el-tooltip>
               <el-tooltip content="删除">
-                <el-button v-hasPermi="['system:dept:remove']" link type="danger" :icon="Delete" @click="onRemove(row)" />
+                <el-button v-hasPermi="['system:dept:remove']" link type="danger" :icon="Delete" aria-label="删除" @click="onRemove(row)" />
               </el-tooltip>
             </div>
           </template>
@@ -85,7 +85,7 @@
         </el-form-item>
         <el-form-item label="可填明细">
           <el-switch v-model="form.fillable" :active-value="1" :inactive-value="0" />
-        <div class="catalog-hint" style="margin-top: 6px">国外项目部类节点应关闭可填；填报归上级可填报单位。明细覆盖项目台账仍仅 10 个合同字段。</div>
+        <p class="catalog-hint">国外项目部类节点应关闭可填。填报归上级可填报单位。明细覆盖项目台账仍只有 10 个合同字段。</p>
         </el-form-item>
         <el-form-item label="状态">
           <el-radio-group v-model="form.status">
